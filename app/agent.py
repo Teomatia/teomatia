@@ -8,7 +8,7 @@ from openrouter import OpenRouter
 
 from app.geogebra_commands import (
     find_unknown_commands, build_retry_note, blank_unknown_commands, hide_restricted_function_sources,
-    lesson_draws_something, build_drawing_retry_note,
+    lesson_draws_something, build_drawing_retry_note, find_method_errors, build_method_retry_note,
 )
 from app.prompt_modules import build_system_prompt
 from app.checker import write_checks
@@ -63,13 +63,14 @@ def sanitize_geogebra_command(cmd: str) -> str:
 
 
 # --- Routing: which model solves the exercise ---------------------------------------------------------
-# Auto mode classifies the exercise with a cheap gpt-4o-mini call (which also reads the photo, if any):
-# formula exercises go to gpt-4o; reasoning exercises, where gpt-4o kept choosing a wrong method (line
-# balancing, optimization, scheduling...), go straight to Claude Sonnet 5.5, which reasons before answering.
-# Each list is an OpenRouter fallback list: the second model answers if the first one's provider fails.
-FORMULA_MODELS = ['openai/gpt-4o', 'anthropic/claude-sonnet-5.5']
-REASONING_MODELS = ['anthropic/claude-sonnet-5.5', 'openai/gpt-4o']
-CLASSIFIER_MODEL = 'openai/gpt-4o-mini'
+# Every call goes to Claude Sonnet 5.5. The GPT models were dropped because they ignored the prompt's rules
+# (a pentagon's incircle drawn with Incircle on three of its vertices, variables used before being defined).
+# OpenRouter serves Sonnet 5.5 from several providers and moves to another one when a provider fails.
+# Auto mode still classifies the exercise first, with the same model: that call reads the photo, if any (so the
+# system prompt gets only the modules of its topic), and tells apart the slow reasoning exercises (line
+# balancing, optimization, scheduling...), which get a warning and travel as text instead of the photo.
+LESSON_MODELS = ['anthropic/claude-sonnet-5.5']
+CLASSIFIER_MODEL = 'anthropic/claude-sonnet-5.5'
 
 CLASSIFIER_PROMPT = """You classify math exercises for a tutor. Read the user's request (and the image, if any).
 1. If there is an image, copy all its text and math into "extracted_text"; otherwise leave it "".
@@ -106,7 +107,7 @@ def _json_object(content: str) -> dict:
 def route_exercise(prompt: str, api_key: str = "", image_b64: str = None, selected_model: str = "auto") -> dict:
     """Which models solve the exercise and with which content. 'kind' is "formula", "reasoning" (Auto mode)
     or "manual" (a model chosen by the user, used as it is). Separate from the generation so the router can
-    tell the student, before the long wait, that a reasoning exercise goes to Claude Sonnet."""
+    tell the student, before the long wait, that a reasoning exercise may take up to a minute."""
     routing = {
         "kind": "manual",
         "target_models": [selected_model],
@@ -143,13 +144,12 @@ def route_exercise(prompt: str, api_key: str = "", image_b64: str = None, select
         kind, extracted = "reasoning", ""
 
     routing["kind"] = kind
+    routing["target_models"] = list(LESSON_MODELS)
     if extracted:
         routing["topic_text"] = f"{prompt}\n{extracted}"
     if kind == "formula":
-        routing["target_models"] = list(FORMULA_MODELS)
-        logger.info("Formula exercise: solving it with GPT-4o.")
+        logger.info("Formula exercise: solving it with Claude Sonnet 5.5.")
     else:
-        routing["target_models"] = list(REASONING_MODELS)
         logger.info("Reasoning exercise: solving it with Claude Sonnet 5.5.")
         if image_b64 and extracted:
             logger.info("Stripping image to save Vision costs and using extracted text.")
@@ -161,12 +161,14 @@ def route_exercise(prompt: str, api_key: str = "", image_b64: str = None, select
 
 
 def generate_geogebra_script(prompt: str, api_key: str = "", image_b64: str = None, selected_model: str = "auto",
-                             routing: dict = None, explain: bool = False, should_stop=None) -> dict:
+                             routing: dict = None, explain: bool = False, should_stop=None,
+                             repair_note: str = None) -> dict:
     """The lesson for an exercise. routing comes from route_exercise (the router computes it first so it can
     warn the student about slow reasoning exercises); it is computed here when not given. explain is the
     "Explain more" option of the UI: the lesson explains the why of every step (app/prompts/explain.md).
     should_stop() tells whether the student left; then GenerationCancelled is raised before the next paid call
-    (a call already sent cannot be cancelled)."""
+    (a call already sent cannot be cancelled). repair_note (app/checker.py, build_repair_note) says which
+    conditions GeoGebra found false in a previous lesson for the same exercise, in a correction round."""
 
     def stop_if_gone(next_call: str) -> None:
         if should_stop is not None and should_stop():
@@ -179,8 +181,9 @@ def generate_geogebra_script(prompt: str, api_key: str = "", image_b64: str = No
         routing = route_exercise(prompt, api_key, image_b64, selected_model)
     target_models = list(routing["target_models"])
     user_content = routing["user_content"]
-    # The note goes only to the lesson calls; the reviewer gets the exercise alone
-    lesson_content = user_content + ([{"type": "text", "text": EXPLAIN_NOTE}] if explain else [])
+    # The notes go only to the lesson calls; the reviewer gets the exercise alone
+    lesson_content = (user_content + ([{"type": "text", "text": EXPLAIN_NOTE}] if explain else []) +
+                      ([{"type": "text", "text": repair_note}] if repair_note else []))
     topic_text = routing["topic_text"]
     difficulty = routing["kind"]
     # Problems the model provider had along the way (app/provider.py codes); the UI tells the user about them
@@ -280,12 +283,12 @@ def generate_geogebra_script(prompt: str, api_key: str = "", image_b64: str = No
                     step["command"] = sanitize_geogebra_command(step.get("command", ""))
 
             stop_if_gone("lesson review")
-            candidate = _assess_lesson(data, attempt, response.model, client, target_models, user_content)
+            candidate = _assess_lesson(data, attempt, response.model, client, target_models, user_content, topic_text)
             candidates.append(candidate)
             if attempt < max_retries - 1:
                 kind, note = _next_retry_note(candidate, used_notes)
                 if note:
-                    if kind != "unknown":  # nonexistent commands may be retried every time, the rest only once
+                    if kind not in ("unknown", "method"):  # these may be retried every time, the rest only once
                         used_notes.add(kind)
                     notes.append(note)
                     continue
@@ -296,8 +299,7 @@ def generate_geogebra_script(prompt: str, api_key: str = "", image_b64: str = No
 
         except json.JSONDecodeError as e:
             logger.error(f"JSON Parsing Error on attempt {attempt + 1}: {e}")
-            # Retried with the same models: in Auto mode their list already falls back to the other model
-            # when a provider fails, and gpt-4o-mini no longer writes lessons
+            # Retried with the same model: OpenRouter already moves to another of its providers when one fails
             if attempt < max_retries - 1:
                 logger.info(f"Attempt {attempt + 1} failed. Retrying with {target_models}...")
                 continue
@@ -339,14 +341,19 @@ def generate_geogebra_script(prompt: str, api_key: str = "", image_b64: str = No
 # Every attempt is assessed in full and kept; retries get notes for the first problem found, and at the end
 # the best candidate is delivered (a retry can make a lesson worse, e.g. fix the numbers and drop the diagram).
 
-def _assess_lesson(data: dict, attempt: int, model: str, client, target_models: list, user_content: list) -> dict:
-    """Everything that is wrong with one generated lesson, without changing it."""
+def _assess_lesson(data: dict, attempt: int, model: str, client, target_models: list, user_content: list,
+                   exercise_text: str | None = None) -> dict:
+    """Everything that is wrong with one generated lesson, without changing it. exercise_text is the user's
+    text plus the photo's (routing["topic_text"]), None when a photo's text is unknown."""
     steps = data["steps"]
     candidate = {
         "attempt": attempt,
         "data": data,
         "model": model,
         "unknown": find_unknown_commands(steps),
+        # Known wrong methods (app/geogebra_commands.py): Incircle on a polygon's vertices, a name used before
+        # the step that defines it
+        "method": find_method_errors(steps, exercise_text),
         # {name} placeholders get their values later from GeoGebra (/api/voice); only those that can never
         # get one are a problem here
         "invalid": find_invalid_placeholders(data),
@@ -372,6 +379,8 @@ def _assess_lesson(data: dict, attempt: int, model: str, client, target_models: 
     n = attempt + 1
     if candidate["unknown"]:
         logger.warning(f"Attempt {n} used nonexistent GeoGebra commands: {candidate['unknown']}")
+    if candidate["method"]:
+        logger.warning(f"Attempt {n} uses a known wrong method: {[text for _, text in candidate['method']]}")
     if candidate["invalid"]:
         logger.warning(f"Attempt {n} used placeholders that can never get a value: {candidate['invalid']}")
     if not candidate["draws"]:
@@ -398,9 +407,11 @@ def _evaluate_checks(candidate: dict) -> None:
 
 def _next_retry_note(candidate: dict, used: set) -> tuple:
     """(kind, note) for the first problem worth a retry, or (None, None). Each kind is retried once, except
-    nonexistent commands, which make GeoGebra reject steps."""
+    nonexistent commands, which make GeoGebra reject steps, and known wrong methods, which are never false alarms."""
     if candidate["unknown"]:
         return "unknown", build_retry_note(candidate["unknown"])
+    if candidate["method"]:
+        return "method", build_method_retry_note(candidate["method"])
     if candidate["invalid"] and "placeholders" not in used:
         return "placeholders", build_placeholder_retry_note(candidate["invalid"])
     if not candidate["draws"] and "drawing" not in used:
@@ -414,9 +425,9 @@ def _next_retry_note(candidate: dict, used: set) -> tuple:
 
 
 def _candidate_rank(candidate: dict) -> tuple:
-    """Lower is better: it draws, then fewer false checks, fewer broken commands and placeholders, fewer
-    values the voice never says; on a tie the later attempt, which had more notes to follow."""
-    return (not candidate["draws"], len(candidate["failed_checks"]), len(candidate["unknown"]),
+    """Lower is better: it draws, then fewer known wrong methods, fewer false checks, fewer broken commands and
+    placeholders, fewer values the voice never says; on a tie the later attempt, which had more notes to follow."""
+    return (not candidate["draws"], len(candidate["method"]), len(candidate["failed_checks"]), len(candidate["unknown"]),
             len(candidate["invalid"]), len(candidate["unstated"]), -candidate["attempt"])
 
 
@@ -450,11 +461,15 @@ def _finalize_lesson(candidate: dict, client, target_models: list, user_content:
         logger.warning("Delivering a lesson that draws nothing: no attempt drew anything")
     if candidate["failed_checks"]:
         logger.warning("Delivering the lesson although it still breaks its own checks; the student is warned")
+    if candidate["method"]:
+        logger.warning("Delivering the lesson although no attempt avoided a known wrong method; the student is warned")
     data["_meta"] = {
         "difficulty": difficulty,
         "model": candidate["model"],
-        # Names of the lesson's checks that are false: the frontend warns that the result may be wrong
-        "failed_checks": [c.split(":", 1)[0] for c in candidate["failed_checks"]],
+        # Names of the lesson's checks that are false, plus the known wrong methods it still uses (methodIncircle,
+        # methodOrder): the frontend warns that the result may be wrong
+        "failed_checks": [c.split(":", 1)[0] for c in candidate["failed_checks"]] +
+                         list(dict.fromkeys(f"method{kind.capitalize()}" for kind, _ in candidate["method"])),
         # Problems of the model provider along the way (app/provider.py codes): the frontend shows them too
         "provider_issues": list(dict.fromkeys(provider_issues + (["review_failed"] if candidate["review_failed"] else []))),
     }

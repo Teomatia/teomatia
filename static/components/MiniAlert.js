@@ -24,7 +24,7 @@ export default {
         return {
             currentIndex: 0,
             // i18n keys (texts live in static/i18n.js)
-            tips: ['tips.1', 'tips.2', 'tips.3', 'tips.4', 'tips.5', 'tips.6'],
+            tips: ['tips.2', 'tips.3', 'tips.4', 'tips.5', 'tips.6'],
             intervalId: null
         }
     },

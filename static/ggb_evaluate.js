@@ -37,9 +37,21 @@ function readValue(api, name) {
     return {}; // lines, functions, texts...: the server falls back to its own evaluation
 }
 
-const PENDING_WAIT_MS = 1500;
+// GeoGebra's CAS answers some commands (Limit, Solve...) a moment after evalCommand: up to this long is waited
+const PENDING_WAIT_MS = 3000;
 const PENDING_POLL_MS = 100;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// A check reads 0 (false) while a value it uses is still undefined, e.g. "abs(limitValue - 4) < 0.001" right
+// after Limit was sent. A false check makes the app correct the lesson and warn the student, so a check that uses
+// an undefined object is waited for, and left out if the value never comes: unknown never counts as false.
+const IDENTIFIER_RE = /\b[A-Za-z][A-Za-z0-9]*\b/g;
+function usesUndefinedObject(api, name, definition) {
+    for (const id of (definition || '').replace(/"[^"]*"/g, '""').match(IDENTIFIER_RE) || []) {
+        if (id !== name && api.exists(id) && !api.isDefined(id)) return true;
+    }
+    return false;
+}
 
 // Commands that change the view or the style but create no object. evalCommand() reports false for them
 // even when they work (ZoomIn, SetVisibleInView, ShowGrid, SetLineStyle...), so its result means nothing here.
@@ -55,17 +67,21 @@ function commandFailed(api, cmd, accepted) {
 }
 
 // Resolves to { values: {name: number | [x, y]}, failed: [indexes of the commands GeoGebra rejected] }.
-// Waits up to PENDING_WAIT_MS only if some value is still being computed. Repainting is off meanwhile, so
-// the student never sees the finished lesson flash on the board; the applet is left empty, ready to play.
+// Waits up to PENDING_WAIT_MS only if some value is still being computed; a check that still uses an undefined
+// object then is left out of values. Repainting is off meanwhile, so the student never sees the finished lesson
+// flash on the board; the applet is left empty, ready to play.
 export async function evaluateLesson(api, commands, names) {
     const canPausePainting = typeof api.setRepaintingActive === 'function';
     if (canPausePainting) api.setRepaintingActive(false);
     try {
         api.reset();
         const failed = [];
+        const definitions = {}; // name -> what follows "name =" in its command
         (commands || []).forEach((rawCmd, index) => {
             const cmd = prepareCommand(rawCmd);
             if (cmd && commandFailed(api, cmd, api.evalCommand(cmd))) failed.push(index);
+            const defined = cmd && cmd.match(DEFINED_NAME_RE);
+            if (defined) definitions[defined[1]] = cmd.slice(defined[0].length);
         });
 
         const values = {};
@@ -74,6 +90,11 @@ export async function evaluateLesson(api, commands, names) {
         while (pending.length) {
             const stillPending = [];
             for (const name of pending) {
+                const isCheck = api.exists(name) && (api.getObjectType(name) || '').toLowerCase() === 'boolean';
+                if (isCheck && usesUndefinedObject(api, name, definitions[name])) {
+                    stillPending.push(name);
+                    continue;
+                }
                 const result = readValue(api, name);
                 if (result.value !== undefined) values[name] = result.value;
                 else if (result.pending) stillPending.push(name);

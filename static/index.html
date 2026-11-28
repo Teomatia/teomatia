@@ -154,7 +154,7 @@
                     <div class="mb-6">
                         <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">{{ t('model.label') }}</label>
                         <custom-select v-model="selectedModel" :options="modelOptions"></custom-select>
-                        <!-- Auto sends reasoning exercises straight to Claude Sonnet 5.5, which is slower -->
+                        <!-- Every lesson is written by Claude Sonnet 5.5; reasoning exercises are the slow ones -->
                         <errors v-if="selectedModel === 'auto'" variant="warning" compact
                                 icon="fa-solid fa-hourglass-half" :message="t('model.autoHint')"></errors>
                     </div>
@@ -282,8 +282,9 @@
             </div>
 
             <!-- GeoGebra Applet Wrapper (Mantiene el espacio en la grilla para que no salte el diseño) -->
-            <div class="lg:col-span-2 relative h-[750px]">
-                
+            <div class="lg:col-span-2">
+            <div class="relative h-[750px]">
+
                 <!-- Fondo oscuro con transición -->
                 <transition enter-active-class="transition-opacity ease-out duration-300" enter-from-class="opacity-0" enter-to-class="opacity-100" leave-active-class="transition-opacity ease-in duration-200" leave-from-class="opacity-100" leave-to-class="opacity-0">
                     <div v-if="isFullscreen" @click="toggleFullscreen" class="fixed inset-0 bg-gray-900/80 dark:bg-black/80 backdrop-blur-sm z-[50] cursor-pointer"></div>
@@ -323,6 +324,10 @@
                         </transition>
                     </div>
                 </div>
+            </div>
+
+            <!-- The logo's shapes, with faces: one of them talks while the step's voice plays (components/TalkingShapes.js) -->
+            <talking-shapes v-if="steps.length > 0" :audio="voiceAudio" :speaker="currentStep % 3" class="mt-3"></talking-shapes>
             </div>
         </div>
 
@@ -380,6 +385,6 @@
         </transition>
     </div>
 
-    <script type="module" src="/static/app.js?v=26"></script>
+    <script type="module" src="/static/app.js?v=29"></script>
 </body>
 </html>

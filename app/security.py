@@ -90,8 +90,6 @@ ALLOWED_EDGE_VOICES = {
 # Models billed to the server's OPENROUTER_API_KEY; anything else is rejected (cost abuse).
 ALLOWED_MODELS = {
     "auto",
-    "openai/gpt-4o",
-    "openai/gpt-4o-mini",
     "anthropic/claude-sonnet-5.5",
 }
 

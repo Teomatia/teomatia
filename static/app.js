@@ -2,14 +2,15 @@ import AsciiWaves from './components/AsciiWaves.js?v=12';
 import FloatingBackground from './components/FloatingBackground.js?v=12';
 import ExampleCarousel from './components/ExampleCarousel.js?v=12';
 import CustomSelect from './components/CustomSelect.js?v=12';
-import MiniAlert from './components/MiniAlert.js?v=12';
+import MiniAlert from './components/MiniAlert.js?v=13';
 import Errors from './components/Errors.js?v=13';
-import { lang, t, setLang, translateProgress, LANGS } from './i18n.js?v=20';
-import { evaluateLesson, prepareCommand } from './ggb_evaluate.js?v=4';
+import TalkingShapes from './components/TalkingShapes.js?v=1';
+import { lang, t, setLang, translateProgress, LANGS } from './i18n.js?v=22';
+import { evaluateLesson, prepareCommand } from './ggb_evaluate.js?v=5';
 import { buildLessonPage, lessonFileName, readBoard, saveFile } from './lesson_export.js?v=1';
 import { buildLessonPdf, captureBoards, loadPdfMake, pdfFileName } from './lesson_pdf.js?v=2';
 
-const { createApp, ref, computed, watch, nextTick, onMounted } = window.Vue;
+const { createApp, ref, shallowRef, computed, watch, nextTick, onMounted } = window.Vue;
 
 const app = createApp({
     setup() {
@@ -38,7 +39,7 @@ const app = createApp({
         const ttsVoice = ref('auto');
         const edgeVoice = ref('es-MX-JorgeNeural');
         const useEdgeTts = ref(false);
-        const selectedModel = ref('auto'); // Auto: formula exercises to GPT-4o, reasoning ones to Claude Sonnet 5.5
+        const selectedModel = ref('auto'); // Auto: Claude Sonnet 5.5 reads and classifies the exercise first, then solves it
         // "Explain more": the lesson explains the why of every step. Remembered per browser; storage may be blocked
         const readExplainMore = () => { try { return localStorage.getItem('explainMore') === '1'; } catch { return false; } };
         const explainMore = ref(readExplainMore());
@@ -75,8 +76,6 @@ const app = createApp({
         
         const modelOptions = computed(() => [
             { value: 'auto', label: t('model.auto') },
-            { value: 'openai/gpt-4o', label: `GPT-4o (${t('model.advanced')})` },
-            { value: 'openai/gpt-4o-mini', label: `GPT-4o-mini (${t('model.basic')})` },
             { value: 'anthropic/claude-sonnet-5.5', label: 'Claude Sonnet 5.5' }
         ]);
 
@@ -123,6 +122,8 @@ const app = createApp({
         const currentStep = ref(0);
         const volume = ref(1.0);
         let currentAudio = null;
+        // The step's audio element, for the talking shapes under the board (components/TalkingShapes.js)
+        const voiceAudio = shallowRef(null);
 
         watch(volume, (newVol) => {
             if (currentAudio) {
@@ -445,17 +446,17 @@ const app = createApp({
                 const captchaToken = await takeTurnstileToken();
 
                 // 1. Generate the lesson. It comes back signed, with its commands and the {name} placeholders to fill
-                let lesson = null;
-                await readEventStream(await postJson('/api/run', {
+                const request = {
                     prompt: source.prompt,
                     api_key: apiKey.value,
                     voice: useEdgeTts.value ? null : ttsVoice.value,
                     edge_voice: useEdgeTts.value ? edgeVoice.value : null,
                     image: source.image,
                     selected_model: selectedModel.value,
-                    explain_more: explainMore.value,
-                    turnstile_token: captchaToken
-                }), (data) => {
+                    explain_more: explainMore.value
+                };
+                let lesson = null;
+                await readEventStream(await postJson('/api/run', { ...request, turnstile_token: captchaToken }), (data) => {
                     if (data.status === 'evaluate') lesson = data;
                 });
                 if (!lesson) {
@@ -472,6 +473,39 @@ const app = createApp({
                         evaluation = await evaluateLesson(ggbAppletInstance, lesson.commands, lesson.names);
                     } catch (err) {
                         console.error('Could not evaluate the lesson in GeoGebra; the server will use its own values', err);
+                    }
+                }
+
+                // 2b. A check came out false on the board (often one only GeoGebra can compute, such as a circle
+                //     tangent to every side): the method is probably wrong. One correction round, whose lesson
+                //     is kept only if it breaks fewer checks. If it fails for any reason, the first lesson goes on.
+                const falseChecks = (data, result) => (data.checks || []).filter((name) => result.values[name] === 0);
+                const broken = falseChecks(lesson, evaluation);
+                if (broken.length && lesson.repairable) {
+                    console.warn('GeoGebra found these checks false, asking for a correction:', broken);
+                    try {
+                        loadingMessage.value = 'GeoGebra found a mistake in the lesson. Correcting it...';
+                        const repairCaptcha = await takeTurnstileToken();
+                        let repaired = null;
+                        await readEventStream(await postJson('/api/run', {
+                            ...request,
+                            turnstile_token: repairCaptcha,
+                            repair: { token: lesson.token, values: evaluation.values }
+                        }), (data) => {
+                            if (data.status === 'evaluate') repaired = data;
+                        });
+                        if (repaired) {
+                            loadingMessage.value = 'Checking the values on the board...';
+                            const second = await evaluateLesson(ggbAppletInstance, repaired.commands, repaired.names);
+                            const stillBroken = falseChecks(repaired, second);
+                            console.info(`Correction round: ${broken.length} false checks before, ${stillBroken.length} after`);
+                            if (stillBroken.length < broken.length) {
+                                lesson = repaired;
+                                evaluation = second;
+                            }
+                        }
+                    } catch (err) {
+                        console.warn('The correction round failed; the first lesson goes on', err);
                     }
                 }
 
@@ -590,6 +624,7 @@ const app = createApp({
                 if (step.audio_url) {
                     currentAudio = new Audio(step.audio_url);
                     currentAudio.volume = volume.value;
+                    voiceAudio.value = currentAudio;
                     currentAudio.onended = () => {
                         if (isPlaying.value) {
                             currentStep.value++;
@@ -709,7 +744,7 @@ const app = createApp({
             appletLoaded, isPlaying, currentStep, togglePlay, resetLesson, nextStep,
             lessonFinished, downloadMenuOpen, downloading, downloadLesson,
             isFullscreen, toggleFullscreen, currentTypedText, volume,
-            progressText, lang, LANGS, setLang, providerWarning, turnstileInteractive
+            progressText, lang, LANGS, setLang, providerWarning, turnstileInteractive, voiceAudio
         };
     }
 });
@@ -723,5 +758,6 @@ app.component('example-carousel', ExampleCarousel);
 app.component('custom-select', CustomSelect);
 app.component('mini-alert', MiniAlert);
 app.component('errors', Errors);
+app.component('talking-shapes', TalkingShapes);
 
 app.mount('#app');

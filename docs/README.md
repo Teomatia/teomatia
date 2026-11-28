@@ -69,22 +69,19 @@ We've included automated setup scripts that create a virtual environment, instal
 
 ## 🏗️ Advanced AI Architecture (2026 Update)
 
-TutorGebra uses a state-of-the-art **Smart Content Routing** system to maximize mathematical accuracy while minimizing API costs.
+TutorGebra uses a **Smart Content Routing** system to maximize mathematical accuracy.
+
+> **GPT models are no longer used.** Every call goes to **Claude Sonnet 5.5** (`anthropic/claude-sonnet-5.5`). `gpt-4o` and `gpt-4o-mini` were dropped in November 2026 because they hallucinated too often, ignoring even the `(FATAL ERROR)` rules of the system prompt. Details in [llm_classifier.md](llm_classifier.md).
 
 ### 1. Smart Content Routing (OCR & Classification)
-When a user submits a prompt (with or without an image), the system does **not** send it blindly to an expensive AI. Instead:
-1. **The Gatekeeper (`gpt-4o-mini`)**: This ultra-cheap, fast model intercepts the request. If an image is provided, it performs flawlessly cheap OCR to extract mathematical text.
-2. **Difficulty Classification**: It determines if the problem is `basic` (high school algebra/drawings) or `advanced` (university-level physics, complex calculus, abstract algebra).
-3. **Dynamic Routing**:
-   - If `basic`: The system saves money by keeping the request with `gpt-4o-mini`, which excels at traditional algebra and explicit geometry.
-   - If `advanced`: The system **strips the heavy image** from memory (saving massive Vision API costs), constructs a pure-text prompt with the extracted math, and routes it to heavy-hitters like **`openai/gpt-4o`** or **`anthropic/claude-sonnet-5.5`**.
+When a user submits a prompt in **Auto** mode (with or without an image):
+1. **Classification**: a short Claude Sonnet 5.5 call reads the image, if any (OCR), and classifies the exercise as `formula` or `reasoning`.
+2. **Topic modules**: the extracted text picks the modules of the system prompt that match the exercise.
+3. **Lesson**: Claude Sonnet 5.5 writes it. A `reasoning` exercise (line balancing, optimization, scheduling...) is slower: the student is warned first, and its image is replaced by the extracted text.
 
 ### 2. Auto-Recovery Shield (Retry Loop)
-Due to API limits, 10-second timeouts on OpenRouter, or insufficient prepaid funds, advanced models can occasionally fail or return truncated `JSONDecodeError` responses.
-To prevent the frontend from crashing, TutorGebra implements a resilient **3-Tier Retry Loop**:
-- **Attempt 1**: `anthropic/claude-sonnet-5.5` (The genius math physicist).
-- **Attempt 2**: If Claude times out (10s limit) or truncates, it seamlessly falls back to `openai/gpt-4o` (Lightning fast, exceptional spatial reasoning).
-- **Attempt 3**: If out of credits (HTTP 402), it suppresses the error and falls back to `openai/gpt-4o-mini` to ensure the user ALWAYS gets a lesson without the server crashing.
+- **Provider failures**: OpenRouter serves Claude Sonnet 5.5 from several providers and moves to another one when a provider fails, so there is no second model.
+- **Bad answers**: up to 3 attempts with the same model. Invalid JSON, nonexistent commands or failed checks are retried with a note about the problem, and the best lesson of all the attempts is delivered.
 
 
 ### 4. Overcoming Hallucinations with "Severity Tagging"

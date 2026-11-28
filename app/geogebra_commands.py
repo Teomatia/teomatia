@@ -185,6 +185,111 @@ def hide_restricted_function_sources(steps) -> list:
     return hidden
 
 
+# --- Known wrong methods ------------------------------------------------------------------------------
+# Mistakes models have made despite the prompt's rules, found in the commands themselves. Each one is a
+# (kind, description) pair; the description goes to the retry note, so it says what to do instead.
+# GPT-4o drew a pentagon's "incircle" as Incircle(V1, V2, Vertex(pentagon, 3)), the incircle of a triangle of
+# three of its vertices (area 4.8 instead of 32.90), and wrote C = (3, height) four steps before height = ...
+
+_DEFINED_NAME_RE = re.compile(r'^\s*([A-Za-z][A-Za-z0-9]*)\s*(?:\(\s*[A-Za-z][A-Za-z0-9]*\s*\))?\s*[:=](?!=)')
+_NAME_RE = re.compile(r'\b[A-Za-z][A-Za-z0-9]*\b')
+_INTEGER_RE = re.compile(r'^\d+$')
+
+
+def _call_arguments(cmd: str, command: str) -> list:
+    """The top-level arguments of every call to `command` in cmd, e.g. [['V1', 'V2', '5']] for Polygon."""
+    body = _STRING_RE.sub('""', cmd)
+    calls = []
+    for match in re.finditer(rf'\b{command}\s*\(', body):
+        depth, current, args = 0, "", []
+        for ch in body[match.end():]:
+            if ch == ")" and depth == 0:
+                args.append(current.strip())
+                calls.append(args)
+                break
+            if ch == "," and depth == 0:
+                args.append(current.strip())
+                current = ""
+                continue
+            depth = max(0, depth + (ch in "([{") - (ch in ")]}"))
+            current += ch
+    return calls
+
+
+def _incircle_of_polygon_vertices(commands: list) -> list:
+    """Incircle(...) on vertices of a polygon of 4 or more sides: that draws the incircle of a triangle."""
+    polygons = []  # (name or None, its defining points, number of sides)
+    for cmd in commands:
+        defined = _DEFINED_NAME_RE.match(cmd)
+        for args in _call_arguments(cmd, "Polygon"):
+            if len(args) == 3 and _INTEGER_RE.match(args[2]) and int(args[2]) >= 4:
+                polygons.append((defined.group(1) if defined else None, set(args[:2]), int(args[2])))
+            elif len(args) >= 4:
+                polygons.append((defined.group(1) if defined else None, set(args), len(args)))
+    problems = []
+    for i, cmd in enumerate(commands):
+        for args in _call_arguments(cmd, "Incircle"):
+            for name, points, sides in polygons:
+                vertices = [a for a in args if a in points or
+                            (name and re.match(rf'^Vertex\(\s*{name}\s*,', a))]
+                if len(vertices) >= 2:
+                    problems.append(("incircle", (
+                        f"step {i + 1}, `{cmd}`, draws the incircle of a TRIANGLE made of vertices of the "
+                        f"{sides}-sided polygon{f' `{name}`' if name else ''}, not the polygon's inscribed circle. "
+                        "Incircle is only for triangles: the inscribed circle of a regular polygon is centred at "
+                        "the polygon's centre and passes through the midpoint of a side, "
+                        "`M1 = Midpoint(V1, V2)` then `incirc1 = Circle(CenterO, M1)` (its radius is the apothem).")))
+                    break
+    return problems
+
+
+def _used_before_defined(commands: list) -> list:
+    """Names a step uses that the lesson only defines in a later step."""
+    first = {}
+    for i, cmd in enumerate(commands):
+        defined = _DEFINED_NAME_RE.match(cmd)
+        if defined and defined.group(1) not in first:
+            first[defined.group(1)] = i
+    problems = []
+    for i, cmd in enumerate(commands):
+        defined = _DEFINED_NAME_RE.match(cmd)
+        own = defined.group(1) if defined else None
+        for name in dict.fromkeys(_NAME_RE.findall(_STRING_RE.sub('""', cmd))):
+            if name != own and first.get(name, -1) > i:
+                problems.append(("order", (
+                    f"step {i + 1}, `{cmd}`, uses `{name}`, which is only defined in step {first[name] + 1}. "
+                    "GeoGebra runs the steps in order, so that object is built from a value that does not exist "
+                    f"yet. Define `{name}` in an earlier step than any step that uses it.")))
+    return problems
+
+
+_TRIANGLE_RE = re.compile(r'tri[aá]ng', re.IGNORECASE)
+
+
+def find_method_errors(steps, exercise_text: str | None = None) -> list:
+    """Known wrong methods in the lesson's commands, as (kind, description) pairs.
+
+    A false alarm would warn the student about a correct lesson, so each rule only fires when it cannot be
+    right. The Incircle rule needs the exercise's text (with the photo's text, if any): an exercise about a
+    triangle may legitimately ask for the incircle of three vertices of a square, and with no text (a photo
+    nothing was read from) the rule is skipped."""
+    commands = [step.get("command") if isinstance(step, dict) and isinstance(step.get("command"), str) else ""
+                for step in (steps if isinstance(steps, list) else [])]
+    errors = _used_before_defined(commands)
+    if isinstance(exercise_text, str) and exercise_text.strip() and not _TRIANGLE_RE.search(exercise_text):
+        errors = _incircle_of_polygon_vertices(commands) + errors
+    return errors
+
+
+def build_method_retry_note(errors: list) -> str:
+    return (
+        "[SYSTEM VALIDATION - CRITICAL] A previous answer to this request was REJECTED because its method is "
+        "wrong:\n" + "\n".join(f"- {description}" for _, description in errors) +
+        "\nWrite the complete lesson again from scratch with a correct method. The student never saw that answer: "
+        "do NOT mention it or this correction in the speeches or answers."
+    )
+
+
 def blank_unknown_commands(steps, unknown: list) -> None:
     """Last resort: keep the explanation but drop commands GeoGebra would reject with a popup."""
     for step, cmd in _step_commands(steps):

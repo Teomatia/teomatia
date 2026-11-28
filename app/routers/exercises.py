@@ -22,7 +22,8 @@ from app.security import (
 )
 from app.redis_rate_limit import check_rate_limit_redis
 from app.agent import GenerationCancelled, generate_geogebra_script, route_exercise, sanitize_geogebra_command
-from app.lesson_token import sign_lesson, verify_lesson
+from app.lesson_token import exercise_fingerprint, sign_lesson, verify_lesson
+from app.checker import build_repair_note
 from app.turnstile import verify_turnstile
 from app.placeholders import placeholder_names, fill_placeholders, replace_unfilled_placeholders
 from app.arithmetic_check import check_names
@@ -43,6 +44,10 @@ router = APIRouter(prefix="/api", tags=["exercises"])
 MAX_FAILED_COMMANDS = 200
 # Progress messages are English; static/i18n.js (translateProgress) translates them
 REASONING_PROGRESS = "Reasoning exercise detected: it is solved with Claude Sonnet 5.5 and may take up to a minute..."
+# A correction round (the "repair" field of /api/run): GeoGebra found checks of the delivered lesson false in
+# the browser, usually ones only GeoGebra can compute (a tangency, a distance), so the lesson is written again
+# once with a note about them. app.js sets the same message before asking.
+REPAIR_PROGRESS = "GeoGebra found a mistake in the lesson. Correcting it..."
 
 
 def _sse(payload: dict) -> str:
@@ -113,13 +118,31 @@ async def run_exercise(req: Request):
         logger.warning(f"Rejected unsupported edge voice from IP {client_ip}: {edge_voice!r:.100}")
         raise HTTPException(status_code=400, detail="Voz no soportada.")
 
+    # A correction round: the token of a lesson this server generated for this same exercise (and not itself a
+    # correction) plus the values GeoGebra measured. It is a normal request (Turnstile, rate limit, its cost);
+    # the token only says what to correct, and the note is built from the signed lesson, not from client text.
+    fingerprint = exercise_fingerprint(prompt, image_b64, selected_model, explain_more)
+    repair_note = None
+    repair = body.get("repair")
+    if repair is not None:
+        previous = verify_lesson(repair.get("token")) if isinstance(repair, dict) else None
+        if previous is None or previous.get("exercise") != fingerprint or previous.get("repair"):
+            logger.warning(f"Rejected a correction round that does not match its lesson from IP {client_ip}")
+            raise HTTPException(status_code=400, detail="La corrección no corresponde a esta lección. Genérala de nuevo.")
+        values = repair.get("values") if isinstance(repair.get("values"), dict) else {}
+        repair_note = build_repair_note(previous, values)
+        if repair_note is None:
+            raise HTTPException(status_code=400, detail="La lección no tiene nada que corregir.")
+        logger.info(f"Correction round for IP {client_ip}: GeoGebra found checks of the lesson false\n{repair_note}")
+
     async def event_stream():
         # Set when the student leaves (or the stream ends): the generator thread then skips its remaining paid
         # calls (retries, reviewer). Without it, a reloaded page kept a Claude Sonnet lesson going for a minute
         stop_generation = threading.Event()
         watcher = asyncio.create_task(_watch_disconnect(req, stop_generation))
         try:
-            yield _sse({'status': 'progress', 'message': 'Thinking about the mathematical solution...', 'percent': 10})
+            first_message = REPAIR_PROGRESS if repair_note else 'Thinking about the mathematical solution...'
+            yield _sse({'status': 'progress', 'message': first_message, 'percent': 10})
 
             # The generator is synchronous (OpenRouter calls), so it runs in a thread. The routing goes first so
             # the student is told, before the long wait, that a reasoning exercise goes to Claude Sonnet
@@ -127,7 +150,7 @@ async def run_exercise(req: Request):
             if routing["kind"] == "reasoning":
                 yield _sse({'status': 'progress', 'message': REASONING_PROGRESS, 'percent': 15})
             data = await asyncio.to_thread(generate_geogebra_script, prompt, api_key, image_b64, selected_model, routing,
-                                           explain_more, stop_generation.is_set)
+                                           explain_more, stop_generation.is_set, repair_note)
             raw_steps = data.get("steps", [])
             if isinstance(raw_steps, dict):
                 raw_steps = [raw_steps]
@@ -159,14 +182,21 @@ async def run_exercise(req: Request):
                 "checks": checks,
                 "meta": data.get("_meta", {}),
                 "tts": {"lang": lang, "tld": tld, "edge_voice": edge_voice or None},
+                # The request it answers, and whether it is already a correction (there is only one round)
+                "exercise": fingerprint,
+                "repair": repair_note is not None,
             }
+            lesson_checks = check_names(_with_checks(steps, checks))
             yield _sse({
                 'status': 'evaluate',
                 'token': sign_lesson(lesson),
                 # after the lesson's commands come the reviewer's, which may use the lesson's values
                 'commands': [s["command"] for s in steps] + checks,
                 # the placeholders to fill, plus the checks, so the ones only GeoGebra can compute get logged
-                'names': list(dict.fromkeys(placeholder_names(lesson) + check_names(_with_checks(steps, checks)))),
+                'names': list(dict.fromkeys(placeholder_names(lesson) + lesson_checks)),
+                # a check GeoGebra computes as 0 is false: the browser then asks for one correction round
+                'checks': lesson_checks,
+                'repairable': repair_note is None,
                 'percent': 30,
             })
         except GenerationCancelled:

@@ -34,13 +34,11 @@ const messages = {
         'model.auto': 'Auto (detects formula or reasoning)',
         'explain.label': 'Explain more',
         'explain.hint': 'Each step explains what is done, why, and what the result means. The lesson will be longer and take a little more time.',
-        'model.autoHint': 'Formula exercises are solved with GPT-4o. Reasoning exercises (line balancing, optimization, scheduling...) go straight to Claude Sonnet 5.5 and may take up to a minute because of their complexity.',
+        'model.autoHint': 'Every lesson is solved with Claude Sonnet 5.5. Reasoning exercises (line balancing, optimization, scheduling...) may take up to a minute because of their complexity.',
         'difficulty.formula': 'Formula',
         'difficulty.reasoning': 'Reasoning',
         'difficulty.manual': 'Manual',
         'progress.reasoning': 'Reasoning exercise: it is solved with Claude Sonnet 5.5 and may take up to a minute...',
-        'model.advanced': 'Advanced Math & Vision',
-        'model.basic': 'Basic Math',
         'model.badge': 'Model',
         'lesson.checksFailed': "This lesson's own checks found a condition its solution does not meet, so its result may be wrong. Review it before trusting it.",
         'provider.fatal': 'The lesson could not be generated: {reason}.',
@@ -111,7 +109,6 @@ const messages = {
         'examples.use': 'Click to use this example',
 
         'tips.title': 'Did you know?',
-        'tips.1': 'The gpt-4o-mini model can hallucinate with complex problems. We recommend using gpt-4o.',
         'tips.2': 'Star this repository on GitHub! ⭐',
         'tips.3': "See an issue / hallucination? Open an issue, we'll look into it!",
         'tips.4': 'Have an OpenRouter API key? You can use it!',
@@ -136,6 +133,7 @@ const messages = {
         'progress.starting': 'Starting...',
         'progress.thinking': 'Thinking about the mathematical solution...',
         'progress.evaluating': 'Checking the values on the board...',
+        'progress.repairing': 'GeoGebra found a mistake in the lesson. Correcting it...',
         'progress.captcha': 'Checking that you are not a robot...',
         'progress.generated': 'Lesson generated ({n} steps). Synthesizing teacher voice...',
         'progress.audioStep': 'Synthesizing audio step {a}/{b}...',
@@ -179,13 +177,11 @@ const messages = {
         'model.auto': 'Auto (detecta fórmula o razonamiento)',
         'explain.label': 'Explica más',
         'explain.hint': 'Cada paso explica qué se hace, por qué y qué significa el resultado. La lección será más larga y tardará un poco más.',
-        'model.autoHint': 'Los ejercicios de fórmula se resuelven con GPT-4o. Los de razonamiento (balanceo de líneas, optimización, secuenciación...) van directo a Claude Sonnet 5.5 y pueden tardar hasta un minuto por su complejidad.',
+        'model.autoHint': 'Todas las lecciones se resuelven con Claude Sonnet 5.5. Los ejercicios de razonamiento (balanceo de líneas, optimización, secuenciación...) pueden tardar hasta un minuto por su complejidad.',
         'difficulty.formula': 'Fórmula',
         'difficulty.reasoning': 'Razonamiento',
         'difficulty.manual': 'Manual',
         'progress.reasoning': 'Ejercicio de razonamiento: se resuelve con Claude Sonnet 5.5 y puede tardar hasta un minuto...',
-        'model.advanced': 'Matemáticas avanzadas y visión',
-        'model.basic': 'Matemáticas básicas',
         'model.badge': 'Modelo',
         'lesson.checksFailed': 'Las comprobaciones de esta lección encontraron una condición que su solución no cumple, así que el resultado podría ser incorrecto. Revísalo antes de darlo por bueno.',
         'provider.fatal': 'No se pudo generar la lección: {reason}.',
@@ -254,7 +250,6 @@ const messages = {
         'examples.use': 'Haz clic para usar este ejemplo',
 
         'tips.title': '¿Sabías que...?',
-        'tips.1': 'El modelo gpt-4o-mini puede alucinar con problemas complejos. Recomendamos usar gpt-4o.',
         'tips.2': '¡Dale una estrella al repositorio en GitHub! ⭐',
         'tips.3': '¿Ves un error o una alucinación? ¡Abre un issue y lo revisamos!',
         'tips.4': '¿Tienes una clave API de OpenRouter? ¡Puedes usarla!',
@@ -279,6 +274,7 @@ const messages = {
         'progress.starting': 'Iniciando...',
         'progress.thinking': 'Pensando en la solución matemática...',
         'progress.evaluating': 'Comprobando los valores en el tablero...',
+        'progress.repairing': 'GeoGebra encontró un error en la lección. Corrigiéndola...',
         'progress.captcha': 'Comprobando que no eres un robot...',
         'progress.generated': 'Lección generada ({n} pasos). Sintetizando la voz del profesor...',
         'progress.audioStep': 'Sintetizando el audio del paso {a}/{b}...',
@@ -316,6 +312,8 @@ export function translateProgress(message) {
     if (message === 'Reasoning exercise detected: it is solved with Claude Sonnet 5.5 and may take up to a minute...') return t('progress.reasoning');
     // Set by app.js itself while the lesson runs in GeoGebra before the voice is synthesized
     if (message === 'Checking the values on the board...') return t('progress.evaluating');
+    // A correction round: set by app.js and sent by app/routers/exercises.py (REPAIR_PROGRESS)
+    if (message === 'GeoGebra found a mistake in the lesson. Correcting it...') return t('progress.repairing');
     if (message === 'Checking that you are not a robot...') return t('progress.captcha');
     let m = message.match(/^Lesson generated \((\d+) steps\)\. Synthesizing teacher voice\.\.\.$/);
     if (m) return t('progress.generated', { n: m[1] });

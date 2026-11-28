@@ -45,6 +45,13 @@ def sign_lesson(lesson: dict) -> str:
     return f"{body}.{_signature(body)}"
 
 
+def exercise_fingerprint(prompt: str, image_b64: str | None, selected_model: str, explain: bool) -> str:
+    """Identifies the request a lesson was generated for (signed inside it), so a correction round started
+    with a lesson's token can only regenerate that same exercise."""
+    payload = json.dumps([prompt or "", image_b64 or "", selected_model or "", bool(explain)], ensure_ascii=False)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
 def verify_lesson(token) -> dict | None:
     """The lesson if the token was signed by this server, is intact and has not expired; otherwise None."""
     if not isinstance(token, str) or len(token) > MAX_TOKEN_CHARS or "." not in token:

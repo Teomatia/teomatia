@@ -18,15 +18,15 @@ flowchart TD
         API_Run["🔌 Endpoint /api/run"]
         
         subgraph Routing ["🧠 Smart Content Routing"]
-            OCR["👁️ gpt-4o-mini\n(Lector OCR & Clasificador)"]
-            Decision{"🔀 Dificultad"}
+            OCR["👁️ Claude Sonnet 5.5\n(Lector OCR y Clasificador)"]
+            Decision{"🔀 Tipo de ejercicio"}
             Strip["🗑️ Borrado de Imagen\n(Ahorro de Tokens Vision)"]
         end
         
         subgraph Recovery ["🛡️ Auto-Recovery Retry Loop"]
-            Att1["1️⃣ Intento 1:\nLista de respaldo OpenRouter\nGPT-4o → Claude Sonnet 5.5 → GPT-4o-Mini"]
-            Att2["2️⃣ Intento 2 (JSON inválido / error):\nGPT-4o"]
-            Att3["3️⃣ Intento 3 (último recurso):\nGPT-4o-Mini"]
+            Att1["1️⃣ Intento 1:\nClaude Sonnet 5.5\n(OpenRouter cambia de proveedor si uno falla)"]
+            Att2["2️⃣ Intento 2 (JSON inválido / error / lección con fallos):\nClaude Sonnet 5.5 + nota del problema"]
+            Att3["3️⃣ Intento 3 (último recurso):\nClaude Sonnet 5.5"]
             Rules["📝 system_prompt.md\n(Reglas de Letras Mayúsculas)"]
         end
         
@@ -62,8 +62,8 @@ flowchart TD
     OCR -- "Evalúa" --> Decision
     
     %% 3. Flujo de Decisión
-    Decision -- "Básico\n(Álgebra/Geo)" --> Att3
-    Decision -- "Avanzado\n(Cálculo/Variable Compleja)" --> Strip
+    Decision -- "Fórmula\n(EOQ, áreas, derivadas...)" --> Att1
+    Decision -- "Razonamiento\n(balanceo, optimización...)" --> Strip
     Strip -- "Extrae solo texto" --> Att1
     
     %% 4. Retry Loop
@@ -75,7 +75,7 @@ flowchart TD
     ExtOR -- "JSON Cortado (10s) o 402" --> Att1
     Att1 -- "Falla: JSONDecodeError" --> Att2
     
-    Att2 -- "Petición Rápida" --> ExtOR
+    Att2 -- "Reintento" --> ExtOR
     ExtOR -- "Error 402 / Crash" --> Att2
     Att2 -- "Falla General" --> Att3
     
@@ -109,26 +109,23 @@ flowchart TD
     class ExtOR,ExtMS external;
 ```
 
-## Análisis de los Modelos en la Arquitectura
+## Modelos en la arquitectura
 
-El sistema de enrutamiento distribuye inteligentemente el tráfico basándose en las fortalezas y debilidades de cada modelo, optimizando los costos de la API de OpenRouter.
+> **Los modelos GPT ya no se usan.** Desde noviembre de 2026 todas las llamadas (clasificador, lección y revisor) van a **Claude Sonnet 5.5** (`anthropic/claude-sonnet-5.5`). `gpt-4o` y `gpt-4o-mini` se retiraron por sus problemas de alucinación (ver más abajo).
 
-**Orden real de intentos (`app/agent.py`):** en modo `auto`, un problema `basic` se resuelve con `gpt-4o-mini`. Un problema `advanced` envía a OpenRouter la lista de respaldo `[gpt-4o, claude-sonnet-5.5, gpt-4o-mini]`, que OpenRouter recorre en ese orden si un proveedor falla. Si la respuesta no es un JSON válido o la llamada da error, el segundo intento fuerza `gpt-4o` y el tercero `gpt-4o-mini`. Si el usuario elige un modelo manualmente, los tres intentos se hacen con ese mismo modelo.
+**Orden real de intentos (`app/agent.py`):** en modo `auto`, una llamada corta a Claude Sonnet 5.5 lee la imagen (OCR) y clasifica el ejercicio como `formula` o `reasoning`; los dos tipos se resuelven con Claude Sonnet 5.5. Un ejercicio `reasoning` recibe antes el aviso de que puede tardar hasta un minuto, y viaja como texto extraído en lugar de la imagen. Hay hasta tres intentos con el mismo modelo: los reintentos llevan una nota con el problema encontrado (JSON inválido, comandos inexistentes, comprobaciones falsas...) y se entrega la mejor lección de todos los intentos. No hay un segundo modelo: OpenRouter sirve Claude Sonnet 5.5 desde varios proveedores (Anthropic, Google, Amazon Bedrock, Azure...) y pasa a otro cuando uno falla.
 
-### 1. `gpt-4o-mini` (El Portero y Clasificador)
-* **Rol:** Ejecutar OCR (Reconocimiento Óptico de Caracteres), clasificar la dificultad y resolver álgebra clásica.
-* **Por qué es bueno:** Es increíblemente rápido y su costo por procesar imágenes es fraccional. Es brillante aislando variables algebraicamente (ej. despejar $y$ en $2x + 3y = 12$) y escribiendo código JSON sin romperlo.
-* **Por qué es malo:** Tiene un razonamiento espacial pésimo. Alucina posiciones geométricas, ubica los polos matemáticos en lugares incorrectos y no tiene la profundidad académica para ecuaciones diferenciales o topología.
+### `claude-sonnet-5.5` (único modelo)
+* **Roles:** lector OCR y clasificador (modo Auto), autor de la lección y revisor que escribe las comprobaciones (`app/checker.py`).
+* **Por qué se eligió:** en las pruebas respetó las reglas del system prompt que GPT ignoraba, y razona antes de responder, así que elige el método correcto en los ejercicios de razonamiento.
+* **Coste:** más caro que GPT por lección (en la prueba del pentágono, 0,046 $ frente a 0,021 $ con GPT-4o); se acepta a cambio de lecciones correctas.
 
-### 2. `claude-sonnet-5.5` (El Físico Matemático)
-* **Rol:** Segundo modelo de la lista de respaldo para problemas universitarios avanzados.
-* **Por qué es bueno:** Es el rey indiscutible de la deducción lógica compleja. Puede estructurar lecciones pedagógicas de altísimo nivel.
-* **Por qué es malo:** Es muy costoso para procesar visión pesada (lo cual solucionamos extirpando la imagen). En OpenRouter sufre problemas de timeout (10 segundos) que cortan la respuesta JSON a la mitad si se toma demasiado tiempo pensando en problemas largos.
-
-### 3. `gpt-4o` (El Respaldo de Alta Velocidad)
-* **Rol:** Modelo primario para problemas avanzados y modelo forzado en el segundo intento.
-* **Por qué es bueno:** Tiene una inteligencia académica casi idéntica a Claude, pero transmite (streams) los resultados mucho más rápido a través de OpenRouter, eludiendo eficazmente los bloqueos de 10 segundos.
-* **Por qué es malo:** Debido a su vasta base de datos matemáticos, tiene un sesgo inherente hacia la notación matemática estándar (ej. usar $z_1$, $z_2$ minúsculas en Variable Compleja). Esto obligó a la arquitectura a imponer restricciones estrictas en el System Prompt para forzarlo a usar Mayúsculas en los puntos y evitar crashear GeoGebra.
+### Modelos retirados: `gpt-4o` y `gpt-4o-mini`
+Se dejaron de usar en noviembre de 2026 por sus alucinaciones, que las reglas del system prompt no conseguían frenar:
+* **Ignoraban reglas `(FATAL ERROR)`:** para el círculo inscrito de un pentágono regular, GPT-4o escribió `Incircle(V1, V2, Vertex(pentagon, 3))`, que es el círculo inscrito del triángulo formado por tres de los vértices: un círculo descentrado de área 4,8 en lugar de 32,90. El prompt prohíbe justo eso.
+* **Usaban variables antes de definirlas** (GPT-4o en el ejercicio de la escalera), con lo que los comandos fallaban en el tablero.
+* **Elegían métodos equivocados en ejercicios de razonamiento** (balanceo de líneas, optimización, secuenciación); por eso esos ejercicios ya se habían pasado a Claude antes de retirar GPT.
+* **`gpt-4o-mini`** alucinaba con problemas complejos y ya no escribía lecciones; solo quedaba como clasificador.
 
 ---
 
