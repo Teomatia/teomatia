@@ -4,11 +4,12 @@ import ExampleCarousel from './components/ExampleCarousel.js?v=12';
 import CustomSelect from './components/CustomSelect.js?v=12';
 import MiniAlert from './components/MiniAlert.js?v=12';
 import Errors from './components/Errors.js?v=13';
-import { lang, t, setLang, translateProgress, LANGS } from './i18n.js?v=18';
+import { lang, t, setLang, translateProgress, LANGS } from './i18n.js?v=20';
 import { evaluateLesson, prepareCommand } from './ggb_evaluate.js?v=4';
 import { buildLessonPage, lessonFileName, readBoard, saveFile } from './lesson_export.js?v=1';
+import { buildLessonPdf, captureBoards, loadPdfMake, pdfFileName } from './lesson_pdf.js?v=2';
 
-const { createApp, ref, computed, watch, nextTick } = window.Vue;
+const { createApp, ref, computed, watch, nextTick, onMounted } = window.Vue;
 
 const app = createApp({
     setup() {
@@ -113,7 +114,8 @@ const app = createApp({
         const sessionId = ref(null);
         // The exercise as it was sent (the student may edit the text box afterwards), for the downloaded lesson
         const lessonSource = ref(null);
-        const downloading = ref(false);
+        const downloadMenuOpen = ref(false); // the HTML / PDF choice under "Download lesson"
+        const downloading = ref(''); // the format being created ('html' or 'pdf'), '' when none
         
         const appletLoaded = ref(false);
         const isPlaying = ref(false);
@@ -248,6 +250,105 @@ const app = createApp({
             applet.inject('ggb-element');
         };
 
+        // Cloudflare Turnstile, the bot check of /api/run (app/turnstile.py). Each lesson sends one token, which works
+        // once: after taking it the widget fetches the next one. The widget only shows itself when Cloudflare wants a
+        // click ('interaction-only'). With no site key (local development without a secret) there is no check.
+        const TURNSTILE_SITE_KEY = window.TUTOR_CONFIG.turnstileSiteKey || '';
+        const TURNSTILE_SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+        const TURNSTILE_WAIT_MS = 30000; // time to solve an interactive check after pressing "Generate"
+        const turnstileInteractive = ref(false); // the widget is asking for a click
+        let turnstileWidget = null;
+        let turnstileToken = ''; // a fresh token nobody has used yet
+        let turnstileWaiter = null; // a lesson waiting for the next token
+        let turnstileScript = null;
+
+        const loadTurnstile = () => {
+            if (window.turnstile) return Promise.resolve(window.turnstile);
+            if (!turnstileScript) {
+                turnstileScript = new Promise((resolve, reject) => {
+                    const script = document.createElement('script');
+                    script.src = TURNSTILE_SCRIPT; // Cloudflare asks to load it from its URL, never a copy
+                    script.async = true;
+                    script.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new Error('Turnstile did not start')));
+                    script.onerror = () => {
+                        turnstileScript = null; // blocked or offline: a later lesson tries again
+                        script.remove();
+                        reject(new Error('Could not load Turnstile'));
+                    };
+                    document.head.appendChild(script);
+                });
+            }
+            return turnstileScript;
+        };
+
+        const onTurnstileToken = (token) => {
+            const waiter = turnstileWaiter;
+            turnstileWaiter = null;
+            if (waiter) waiter(token);
+            else turnstileToken = token;
+        };
+
+        // (Re)draws the widget, also when the theme or the language change (Turnstile cannot restyle a widget).
+        // Draws run one after another, so a lesson started while the page loads cannot draw a second widget.
+        let turnstileDrawing = Promise.resolve();
+        const renderTurnstile = () => {
+            turnstileDrawing = turnstileDrawing.catch(() => {}).then(drawTurnstile);
+            return turnstileDrawing;
+        };
+        const drawTurnstile = async () => {
+            if (!TURNSTILE_SITE_KEY) return;
+            const api = await loadTurnstile();
+            if (turnstileWidget !== null) api.remove(turnstileWidget);
+            turnstileToken = '';
+            turnstileInteractive.value = false;
+            turnstileWidget = api.render('#turnstile-widget', {
+                sitekey: TURNSTILE_SITE_KEY,
+                action: 'lesson',
+                appearance: 'interaction-only',
+                size: 'flexible',
+                theme: isDark.value ? 'dark' : 'light',
+                language: lang.value,
+                'refresh-expired': 'auto',
+                callback: onTurnstileToken,
+                'expired-callback': () => { turnstileToken = ''; },
+                'error-callback': (code) => { console.warn('Turnstile error', code); }, // it retries by itself
+                'before-interactive-callback': () => { turnstileInteractive.value = true; },
+                'after-interactive-callback': () => { turnstileInteractive.value = false; },
+            });
+        };
+        onMounted(() => renderTurnstile().catch((err) => console.error('Could not start Turnstile', err)));
+        watch([isDark, lang], () => renderTurnstile().catch((err) => console.error('Could not start Turnstile', err)));
+
+        // The token for one lesson ('' when there is no check). Throws, with a message for the student, when the
+        // check cannot load (an ad blocker, no connection) or is not solved in time.
+        const takeTurnstileToken = async () => {
+            if (!TURNSTILE_SITE_KEY) return '';
+            try {
+                await loadTurnstile();
+            } catch (err) {
+                throw new Error(t('captcha.unavailable'));
+            }
+            await turnstileDrawing.catch(() => {});
+            if (turnstileWidget === null) await renderTurnstile();
+            let token = turnstileToken;
+            turnstileToken = '';
+            if (!token) {
+                token = await new Promise((resolve) => {
+                    const timer = setTimeout(() => {
+                        turnstileWaiter = null;
+                        resolve('');
+                    }, TURNSTILE_WAIT_MS);
+                    turnstileWaiter = (value) => {
+                        clearTimeout(timer);
+                        resolve(value);
+                    };
+                });
+            }
+            if (!token) throw new Error(t('captcha.pending'));
+            window.turnstile.reset(turnstileWidget); // used: start on the next lesson's token
+            return token;
+        };
+
         const postJson = (url, body) => fetch(url, {
             method: 'POST',
             headers: {
@@ -339,16 +440,21 @@ const app = createApp({
             }
             
             try {
+                // 0. The bot check (Cloudflare Turnstile); usually its token is already waiting
+                loadingMessage.value = 'Checking that you are not a robot...';
+                const captchaToken = await takeTurnstileToken();
+
                 // 1. Generate the lesson. It comes back signed, with its commands and the {name} placeholders to fill
                 let lesson = null;
                 await readEventStream(await postJson('/api/run', {
-                    prompt: prompt.value,
+                    prompt: source.prompt,
                     api_key: apiKey.value,
                     voice: useEdgeTts.value ? null : ttsVoice.value,
                     edge_voice: useEdgeTts.value ? edgeVoice.value : null,
-                    image: imageBase64.value,
+                    image: source.image,
                     selected_model: selectedModel.value,
-                    explain_more: explainMore.value
+                    explain_more: explainMore.value,
+                    turnstile_token: captchaToken
                 }), (data) => {
                     if (data.status === 'evaluate') lesson = data;
                 });
@@ -541,28 +647,46 @@ const app = createApp({
         const lessonFinished = computed(() => steps.value.length > 0 && currentStep.value >= steps.value.length
             && !isPlaying.value && !loading.value);
 
-        // A standalone page with the exercise, the board and every step, to read it again later (static/lesson_export.js)
-        const downloadLesson = async () => {
+        // The finished lesson, to read it again later: 'html' is a standalone page with the live board, the audio and
+        // every step (static/lesson_export.js); 'pdf' is a static copy with an image of the board at each step
+        // (static/lesson_pdf.js)
+        const downloadLesson = async (format) => {
             if (!lessonFinished.value || !ggbAppletInstance || !lessonSource.value || downloading.value) return;
-            downloading.value = true;
+            downloading.value = format;
             try {
-                const board = await readBoard(ggbAppletInstance);
                 const source = lessonSource.value;
-                const page = buildLessonPage({
+                const lesson = {
                     ...source,
-                    ...board,
                     model: meta.value.model,
                     checksFailed: !!(meta.value.failed_checks && meta.value.failed_checks.length),
                     steps: steps.value,
                     commands: steps.value.map((step) => prepareCommand(step.command)),
                     lang: lang.value
-                }, t);
-                saveFile(lessonFileName(source.prompt, source.date, t('export.fileFallback')), page);
+                };
+                if (format === 'pdf') {
+                    let pdfMake;
+                    try {
+                        pdfMake = await loadPdfMake();
+                    } catch (err) {
+                        console.error('Could not load pdfmake', err);
+                        error.value = t('download.pdfUnavailable');
+                        return;
+                    }
+                    // The student may have restarted the lesson while pdfmake loaded: the board is no longer the whole lesson
+                    if (!lessonFinished.value) return;
+                    const boards = captureBoards(ggbAppletInstance, lesson.commands);
+                    const pdf = await buildLessonPdf(pdfMake, { ...lesson, boards }, t);
+                    saveFile(pdfFileName(source.prompt, source.date, t('export.fileFallback')), pdf, 'application/pdf');
+                } else {
+                    const board = await readBoard(ggbAppletInstance);
+                    saveFile(lessonFileName(source.prompt, source.date, t('export.fileFallback')), buildLessonPage({ ...lesson, ...board }, t));
+                }
+                downloadMenuOpen.value = false;
             } catch (err) {
                 console.error('Could not create the lesson file', err);
                 error.value = t('download.failed');
             } finally {
-                downloading.value = false;
+                downloading.value = '';
             }
         };
 
@@ -583,9 +707,9 @@ const app = createApp({
             MAX_PROMPT_CHARS, isPromptOverLimit, canGenerate,
             loading, loadingMessage, loadingPercent, error, steps, meta, startTutor,
             appletLoaded, isPlaying, currentStep, togglePlay, resetLesson, nextStep,
-            lessonFinished, downloading, downloadLesson,
+            lessonFinished, downloadMenuOpen, downloading, downloadLesson,
             isFullscreen, toggleFullscreen, currentTypedText, volume,
-            progressText, lang, LANGS, setLang, providerWarning
+            progressText, lang, LANGS, setLang, providerWarning, turnstileInteractive
         };
     }
 });

@@ -159,7 +159,10 @@ flowchart TD
     C5 -->|"Excede / Chunked Abusivo"| R3["413 Payload Too Large"]
     C5 -->|"JSON Malformado / No Objeto"| R4["400 Bad Request"]
     
-    C5 -->|"Válido"| C6{"Longitud del Prompt<br/>len(prompt) ≤ MAX_PROMPT_CHARS (1000)"}
+    C5 -->|"Válido"| CT{"Cloudflare Turnstile<br/>siteverify(turnstile_token)"}
+    CT -->|"Sin token / Inválido / Cloudflare no responde"| RT["403 Forbidden"]
+
+    CT -->|"Válido"| C6{"Longitud del Prompt<br/>len(prompt) ≤ MAX_PROMPT_CHARS (1000)"}
     C6 -->|"Excede el límite"| R5["413 Payload Too Large"]
     
     C6 -->|"Dentro del límite"| C7{"Prompt Vacío & Sin Imagen?<br/>not prompt.strip() and not image_b64"}
@@ -180,9 +183,9 @@ flowchart TD
     classDef pass fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#166534;
     classDef check fill:#e0f2fe,stroke:#0284c7,stroke-width:2px,color:#0369a1;
 
-    class R1,R2,R3,R4,R5,R6,R7,R8,R9 reject;
+    class R1,R2,R3,R4,R5,R6,R7,R8,R9,RT reject;
     class AI pass;
-    class C1,C2,C3,C4,C5,C6,C7,C8,C9,C10,RL1,RL2 check;
+    class C1,C2,C3,C4,C5,CT,C6,C7,C8,C9,C10,RL1,RL2 check;
 ```
 
 ### 2. Ciclo de Vida y Limpieza Segura de Sesiones (`/api/cleanup/{session_id}`)
@@ -222,6 +225,7 @@ flowchart TD
 | **Sesiones (`/api/cleanup`)** | Path Traversal / Borrado masivo arbitrario de archivos con secuencias `%2e%2e` o `..`. | Validación estricta `uuid.UUID()` + confinamiento canónico mediante `os.path.realpath()`. |
 | **Síntesis de Voz (`voice`)** | SSRF (*Server-Side Request Forgery*) mediante manipulación del parámetro TLD en Google Translate (`translate.google.{tld}`). | Lista blanca cerrada `ALLOWED_GTTS_VOICES` mapeada a tuplas fijas e inmutables `(lang, tld)`. |
 | **Voz Edge TTS (`edge_voice`)** | Inyección de SSML en la petición a Microsoft: `edge-tts` interpola el nombre de la voz sin escaparlo. | Lista blanca cerrada `ALLOWED_EDGE_VOICES` con las 6 voces de la interfaz; cualquier otra devuelve `400`. |
+| **Verificación anti-bots (`turnstile_token`)** | Bots que generan lecciones en masa (la cabecera `X-Tutor-Client` se puede copiar) y agotan el saldo o el límite diario de OpenRouter. | Cloudflare Turnstile en `/api/run` (`app/turnstile.py`): un token de un solo uso por lección, verificado con `siteverify` antes de cualquier llamada a un modelo. Falla cerrado: sin `TURNSTILE_SECRET_KEY` en producción, o si Cloudflare no responde, la lección se rechaza (`403`). |
 | **Selección de Modelo (`selected_model`)** | Abuso de costes de API contra la clave del servidor (`OPENROUTER_API_KEY`). | Lista blanca `ALLOWED_MODELS` restringida a los 4 modelos oficiales de la interfaz. |
 | **Identificación de Cliente (`get_client_ip`)** | Evasión de Rate Limiting mediante falsificación de cabeceras `X-Forwarded-For`. | Extracción determinista del salto confiable del proxy de Railway (`TRUSTED_PROXY_HOPS`) y normalización con la librería `ipaddress`. |
 | **Memoria de Rate Limit (`ip_requests`)** | Fuga de memoria / DoS por acumulación infinita de claves en el diccionario de IPs en memoria. | Límite máximo de IPs rastreadas (`MAX_TRACKED_IPS = 10,000`) y barrido periódico automático (`sweep_rate_limit_memory`). |

@@ -23,6 +23,7 @@ from app.security import (
 from app.redis_rate_limit import check_rate_limit_redis
 from app.agent import GenerationCancelled, generate_geogebra_script, route_exercise, sanitize_geogebra_command
 from app.lesson_token import sign_lesson, verify_lesson
+from app.turnstile import verify_turnstile
 from app.placeholders import placeholder_names, fill_placeholders, replace_unfilled_placeholders
 from app.arithmetic_check import check_names
 from app.provider import ProviderError, ERROR_DETAILS as PROVIDER_ERROR_DETAILS
@@ -78,6 +79,10 @@ async def run_exercise(req: Request):
     client_ip = await _check_client(req)
 
     body = await read_json_body(req, MAX_BODY_BYTES)
+    # Cloudflare Turnstile before anything that spends model credits (app/turnstile.py)
+    if not await verify_turnstile(body.get("turnstile_token"), client_ip):
+        raise HTTPException(status_code=403, detail="No pudimos comprobar que no eres un robot. Recarga la página e inténtalo de nuevo.")
+
     prompt = get_str_field(body, "prompt", MAX_PROMPT_CHARS, default="")
     api_key = get_str_field(body, "api_key", MAX_API_KEY_CHARS, default="")
     voice = get_str_field(body, "voice", MAX_SHORT_FIELD_CHARS, default="auto")

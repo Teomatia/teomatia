@@ -178,7 +178,10 @@
                         </label>
                     </div>
 
-                    <button @click="startTutor" :disabled="loading || (!prompt?.trim() && !imageBase64) || ((prompt?.length || 0) > MAX_PROMPT_CHARS)" 
+                    <!-- Cloudflare Turnstile (static/app.js renders it): empty unless Cloudflare asks for a click -->
+                    <div id="turnstile-widget" :class="{ 'mb-3': turnstileInteractive }"></div>
+
+                    <button @click="startTutor" :disabled="loading || (!prompt?.trim() && !imageBase64) || ((prompt?.length || 0) > MAX_PROMPT_CHARS)"
                             class="w-full bg-primary-600 hover:bg-primary-700 text-white font-bold py-3 px-4 rounded-xl shadow-md transition-all flex justify-center items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
                         <i v-if="loading" class="fa-solid fa-circle-notch fa-spin"></i>
                         <i v-else class="fa-solid fa-chalkboard-user"></i>
@@ -233,11 +236,24 @@
                         </button>
                     </div>
 
-                    <!-- A finished lesson can be downloaded as a standalone page (static/lesson_export.js) -->
+                    <!-- A finished lesson can be downloaded as a standalone page (static/lesson_export.js) or as a PDF (static/lesson_pdf.js) -->
                     <div class="mb-4">
-                        <button @click="downloadLesson" :disabled="!lessonFinished || downloading" class="w-full py-2.5 px-4 rounded-xl border border-primary-200 dark:border-primary-700 bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 text-sm font-semibold flex items-center justify-center gap-2 transition-colors hover:bg-primary-100 dark:hover:bg-primary-900/50 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-primary-50 dark:disabled:hover:bg-primary-900/30">
+                        <button @click="downloadMenuOpen = !downloadMenuOpen" :disabled="!lessonFinished || !!downloading" :aria-expanded="downloadMenuOpen && lessonFinished ? 'true' : 'false'" aria-controls="download-options" class="w-full py-2.5 px-4 rounded-xl border border-primary-200 dark:border-primary-700 bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 text-sm font-semibold flex items-center justify-center gap-2 transition-colors hover:bg-primary-100 dark:hover:bg-primary-900/50 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-primary-50 dark:disabled:hover:bg-primary-900/30">
                             <i :class="downloading ? 'fa-solid fa-circle-notch fa-spin' : 'fa-solid fa-download'"></i> {{ t('download.button') }}
+                            <i class="fa-solid fa-chevron-down text-xs transition-transform duration-200" :class="{ 'rotate-180': downloadMenuOpen && lessonFinished }"></i>
                         </button>
+                        <div v-if="downloadMenuOpen && lessonFinished" id="download-options" class="grid grid-cols-2 gap-2 mt-2">
+                            <button @click="downloadLesson('html')" :disabled="!!downloading" type="button" class="flex flex-col items-center text-center gap-1 p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 transition-colors hover:border-primary-300 hover:bg-primary-50 dark:hover:border-primary-600 dark:hover:bg-primary-900/30 disabled:opacity-50 disabled:cursor-not-allowed">
+                                <i :class="downloading === 'html' ? 'fa-solid fa-circle-notch fa-spin' : 'fa-solid fa-file-code'" class="text-lg text-primary-600 dark:text-primary-400"></i>
+                                <span class="text-sm font-semibold text-gray-800 dark:text-gray-100">{{ t('download.html') }}</span>
+                                <span class="text-[11px] leading-snug text-gray-500 dark:text-gray-400">{{ t('download.htmlHint') }}</span>
+                            </button>
+                            <button @click="downloadLesson('pdf')" :disabled="!!downloading" type="button" class="flex flex-col items-center text-center gap-1 p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 transition-colors hover:border-primary-300 hover:bg-primary-50 dark:hover:border-primary-600 dark:hover:bg-primary-900/30 disabled:opacity-50 disabled:cursor-not-allowed">
+                                <i :class="downloading === 'pdf' ? 'fa-solid fa-circle-notch fa-spin' : 'fa-solid fa-file-pdf'" class="text-lg text-primary-600 dark:text-primary-400"></i>
+                                <span class="text-sm font-semibold text-gray-800 dark:text-gray-100">{{ t('download.pdf') }}</span>
+                                <span class="text-[11px] leading-snug text-gray-500 dark:text-gray-400">{{ t('download.pdfHint') }}</span>
+                            </button>
+                        </div>
                         <p v-if="!lessonFinished" class="text-xs text-gray-500 dark:text-gray-400 mt-1.5 text-center">{{ t('download.notReady') }}</p>
                     </div>
 
@@ -360,6 +376,6 @@
         </transition>
     </div>
 
-    <script type="module" src="/static/app.js?v=23"></script>
+    <script type="module" src="/static/app.js?v=26"></script>
 </body>
 </html>

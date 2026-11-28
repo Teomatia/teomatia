@@ -17,6 +17,7 @@ from dotenv import load_dotenv
 from app.config import STATIC_PATH, AUDIOS_PATH, IS_PRODUCTION
 from app.redis_rate_limit import init_redis, close_redis
 from app.security import sweep_rate_limit_memory, MAX_PROMPT_CHARS
+from app.turnstile import turnstile_site_key
 from app.routers import exercises, sessions
 
 # Load environment variables from .env file for local development
@@ -113,8 +114,9 @@ async def serve_ui():
     index_path = os.path.join(STATIC_PATH, "index.html")
     with open(index_path, "r", encoding="utf-8") as f:
         content = f.read()
-    # Single source of truth for limits shared with the frontend (see app/security.py)
-    client_config = json.dumps({"maxPromptChars": MAX_PROMPT_CHARS})
+    # Single source of truth for limits shared with the frontend (see app/security.py), and the Turnstile site
+    # key ('' when the bot check is off, see app/turnstile.py)
+    client_config = json.dumps({"maxPromptChars": MAX_PROMPT_CHARS, "turnstileSiteKey": turnstile_site_key()})
     content = content.replace("</head>", f"<script>window.TUTOR_CONFIG = {client_config};</script>\n</head>", 1)
     return HTMLResponse(
         content=content,

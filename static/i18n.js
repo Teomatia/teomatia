@@ -65,6 +65,15 @@ const messages = {
         'download.button': 'Download lesson',
         'download.notReady': 'Finish the lesson to download it.',
         'download.failed': 'Could not create the lesson file. Please try again.',
+        'download.html': 'Interactive HTML',
+        'download.htmlHint': 'GeoGebra board, audio and clickable steps',
+        'download.pdf': 'PDF',
+        'download.pdfHint': 'Static graphs, to print or share',
+        'download.pdfUnavailable': 'Could not load the PDF generator. Check your connection and try again.',
+
+        // Texts of the downloaded PDF (static/lesson_pdf.js); the rest are the export.* texts
+        'pdf.boardNote': 'The board at the end of the lesson. Next to each step is the board as it was after that step.',
+        'pdf.page': 'Page {n} of {total}',
 
         // Texts of the downloaded lesson (static/lesson_export.js)
         'export.fileFallback': 'lesson',
@@ -127,6 +136,7 @@ const messages = {
         'progress.starting': 'Starting...',
         'progress.thinking': 'Thinking about the mathematical solution...',
         'progress.evaluating': 'Checking the values on the board...',
+        'progress.captcha': 'Checking that you are not a robot...',
         'progress.generated': 'Lesson generated ({n} steps). Synthesizing teacher voice...',
         'progress.audioStep': 'Synthesizing audio step {a}/{b}...',
 
@@ -136,6 +146,10 @@ const messages = {
         'error.server': 'Server error',
         'error.generation': 'Error during generation',
         'error.interrupted': 'The connection was interrupted unexpectedly. Please try again.',
+
+        // Cloudflare Turnstile, the bot check before a lesson (static/app.js)
+        'captcha.unavailable': "Cloudflare's bot check could not load. If you use an ad blocker, allow challenges.cloudflare.com and reload the page.",
+        'captcha.pending': "Complete Cloudflare's check above the button and press \"Generate Lesson\" again.",
     },
     es: {
         'header.github': 'Ver el código en GitHub',
@@ -196,6 +210,14 @@ const messages = {
         'download.button': 'Descargar lección',
         'download.notReady': 'Termina la lección para descargarla.',
         'download.failed': 'No se pudo crear el archivo de la lección. Inténtalo de nuevo.',
+        'download.html': 'HTML interactivo',
+        'download.htmlHint': 'Pizarra de GeoGebra, audio y pasos clicables',
+        'download.pdf': 'PDF',
+        'download.pdfHint': 'Gráficas estáticas, para imprimir o compartir',
+        'download.pdfUnavailable': 'No se pudo cargar el generador de PDF. Revisa tu conexión e inténtalo de nuevo.',
+
+        'pdf.boardNote': 'La pizarra al terminar la lección. Junto a cada paso está la pizarra tal como quedó en ese paso.',
+        'pdf.page': 'Página {n} de {total}',
 
         'export.fileFallback': 'leccion',
         'export.photoTitle': 'Ejercicio de una foto',
@@ -257,6 +279,7 @@ const messages = {
         'progress.starting': 'Iniciando...',
         'progress.thinking': 'Pensando en la solución matemática...',
         'progress.evaluating': 'Comprobando los valores en el tablero...',
+        'progress.captcha': 'Comprobando que no eres un robot...',
         'progress.generated': 'Lección generada ({n} pasos). Sintetizando la voz del profesor...',
         'progress.audioStep': 'Sintetizando el audio del paso {a}/{b}...',
 
@@ -266,6 +289,9 @@ const messages = {
         'error.server': 'Error del servidor',
         'error.generation': 'Error durante la generación',
         'error.interrupted': 'La conexión se interrumpió inesperadamente. Intenta nuevamente.',
+
+        'captcha.unavailable': 'No se pudo cargar la verificación anti-bots de Cloudflare. Si usas un bloqueador de anuncios, permite challenges.cloudflare.com y recarga la página.',
+        'captcha.pending': 'Completa la verificación de Cloudflare (encima del botón) y vuelve a pulsar «Generar lección».',
     },
 };
 
@@ -290,6 +316,7 @@ export function translateProgress(message) {
     if (message === 'Reasoning exercise detected: it is solved with Claude Sonnet 5.5 and may take up to a minute...') return t('progress.reasoning');
     // Set by app.js itself while the lesson runs in GeoGebra before the voice is synthesized
     if (message === 'Checking the values on the board...') return t('progress.evaluating');
+    if (message === 'Checking that you are not a robot...') return t('progress.captcha');
     let m = message.match(/^Lesson generated \((\d+) steps\)\. Synthesizing teacher voice\.\.\.$/);
     if (m) return t('progress.generated', { n: m[1] });
     m = message.match(/^Synthesizing audio step (\d+)\/(\d+)\.\.\.$/);
