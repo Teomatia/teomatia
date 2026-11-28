@@ -148,6 +148,16 @@ function showStatus(index) {
 function markStep(index) {
   steps.forEach((li, i) => li.classList.toggle('active', i === index));
 }
+// A ZoomIn with expressions as bounds ties the view to them and the mouse wheel stops zooming: ZoomIn again with
+// the numbers the view ended up at (same as releaseDynamicZoom in static/ggb_evaluate.js)
+function releaseDynamicZoom(cmd) {
+  const trimmed = (cmd || '').trim();
+  if (!trimmed.startsWith('ZoomIn(') || !/[A-Za-z]/.test(trimmed.slice(7))) return;
+  const view = JSON.parse(api.getViewProperties());
+  const bounds = [view.xMin, view.yMin, view.xMin + view.width * view.invXscale, view.yMin + view.height * view.invYscale];
+  if (!bounds.every(Number.isFinite)) return;
+  api.evalCommand('ZoomIn(' + bounds.map((b) => b.toFixed(6)).join(', ') + ')');
+}
 // The board as it was after the given step: an empty construction and the lesson's commands up to that step.
 // On a narrow screen the board is above the steps, so "Show on the board" scrolls to it.
 function showStep(index, scroll) {
@@ -157,7 +167,10 @@ function showStep(index, scroll) {
     api.newConstruction();
     if (api.setErrorDialogsActive) api.setErrorDialogsActive(false);
     for (let i = 0; i <= index; i++) {
-      if (DATA.commands[i]) api.evalCommand(DATA.commands[i]);
+      if (DATA.commands[i]) {
+        api.evalCommand(DATA.commands[i]);
+        releaseDynamicZoom(DATA.commands[i]);
+      }
     }
   } finally {
     if (api.setRepaintingActive) api.setRepaintingActive(true);

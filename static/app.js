@@ -6,8 +6,8 @@ import MiniAlert from './components/MiniAlert.js?v=13';
 import Errors from './components/Errors.js?v=13';
 import TalkingShapes from './components/TalkingShapes.js?v=1';
 import { lang, t, setLang, translateProgress, LANGS } from './i18n.js?v=22';
-import { evaluateLesson, prepareCommand } from './ggb_evaluate.js?v=5';
-import { buildLessonPage, lessonFileName, readBoard, saveFile } from './lesson_export.js?v=1';
+import { evaluateLesson, prepareCommand, releaseDynamicZoom } from './ggb_evaluate.js?v=6';
+import { buildLessonPage, lessonFileName, readBoard, saveFile } from './lesson_export.js?v=2';
 import { buildLessonPdf, captureBoards, loadPdfMake, pdfFileName } from './lesson_pdf.js?v=2';
 
 const { createApp, ref, shallowRef, computed, watch, nextTick, onMounted } = window.Vue;
@@ -603,6 +603,7 @@ const app = createApp({
             if (!accepted) {
                 console.warn('GeoGebra rejected command:', cmd);
             }
+            releaseDynamicZoom(ggbAppletInstance, cmd); // the student keeps the mouse-wheel zoom after a lesson's ZoomIn
         };
 
         const playCurrentStep = () => {

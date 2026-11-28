@@ -15,6 +15,19 @@ export function prepareCommand(rawCmd) {
     return cmd;
 }
 
+// ZoomIn with bounds that are expressions (ZoomIn(-0.1 * timeT, -0.2 * vFinal, ...), as app/prompts/applied.md asks
+// so that GeoGebra computes the frame) ties the view to those expressions, and then the mouse wheel no longer zooms.
+// Running ZoomIn again with the numbers the view ended up at keeps the same frame and gives the student the zoom
+// back. The downloaded lesson does the same in its own script (static/lesson_export.js).
+export function releaseDynamicZoom(api, cmd) {
+    const trimmed = (cmd || '').trim();
+    if (!trimmed.startsWith('ZoomIn(') || !/[A-Za-z]/.test(trimmed.slice('ZoomIn('.length))) return;
+    const view = JSON.parse(api.getViewProperties());
+    const bounds = [view.xMin, view.yMin, view.xMin + view.width * view.invXscale, view.yMin + view.height * view.invYscale];
+    if (!bounds.every(Number.isFinite)) return;
+    api.evalCommand(`ZoomIn(${bounds.map((b) => b.toFixed(6)).join(', ')})`);
+}
+
 // Object types whose getValue() is the number a lesson talks about (a segment's length, a polygon's area)
 // 'boolean' is a lesson's check (checkStation1 = station1Time <= taktTime): getValue() gives 1 or 0
 const NUMERIC_TYPES = new Set(['numeric', 'angle', 'segment', 'polygon', 'triangle', 'quadrilateral', 'pentagon', 'hexagon', 'boolean']);
