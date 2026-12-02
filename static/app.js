@@ -5,7 +5,7 @@ import CustomSelect from './components/CustomSelect.js?v=12';
 import MiniAlert from './components/MiniAlert.js?v=13';
 import Errors from './components/Errors.js?v=13';
 import TalkingShapes from './components/TalkingShapes.js?v=1';
-import { lang, t, setLang, translateProgress, LANGS } from './i18n.js?v=22';
+import { lang, t, setLang, translateProgress, LANGS } from './i18n.js?v=23';
 import { evaluateLesson, prepareCommand, releaseDynamicZoom } from './ggb_evaluate.js?v=6';
 import { buildLessonPage, lessonFileName, readBoard, saveFile } from './lesson_export.js?v=2';
 import { buildLessonPdf, captureBoards, loadPdfMake, pdfFileName } from './lesson_pdf.js?v=2';
@@ -16,6 +16,18 @@ const app = createApp({
     setup() {
         const apiKey = ref('');
         const showApiKeyModal = ref(false);
+
+        // Terms of use: shown on the first visit, and again when TERMS_VERSION changes. No lesson starts until they
+        // are accepted. Without browser storage (a private window) they are asked on every visit.
+        const TERMS_VERSION = '2026-12-02';
+        const readTermsAccepted = () => { try { return localStorage.getItem('termsAccepted') === TERMS_VERSION; } catch { return false; } };
+        const termsAccepted = ref(readTermsAccepted());
+        const showTerms = ref(!termsAccepted.value);
+        const acceptTerms = () => {
+            termsAccepted.value = true;
+            showTerms.value = false;
+            try { localStorage.setItem('termsAccepted', TERMS_VERSION); } catch { /* asked again next visit */ }
+        };
         const prompt = ref('');
         const promptBox = ref(null);
 
@@ -418,6 +430,10 @@ const app = createApp({
         });
 
         const startTutor = async () => {
+            if (!termsAccepted.value) {
+                showTerms.value = true;
+                return;
+            }
             // Clean up previous session if it exists
             if (sessionId.value) {
                 navigator.sendBeacon(`/api/cleanup/${sessionId.value}`);
@@ -737,6 +753,7 @@ const app = createApp({
 
         return { 
             isDark, toggleDarkMode, showApiKeyModal, apiKey, prompt, promptBox, ttsVoice,
+            showTerms, termsAccepted, acceptTerms,
             imageBase64, imagePreview, handleImageUpload, removeImage,
             useEdgeTts, edgeVoice, toggleEdgeTts, selectedModel, explainMore,
             gttsOptions, edgeTtsOptions, modelOptions,

@@ -103,6 +103,20 @@ const messages = {
         'board.empty': 'Enter your query to load the engine.',
 
         'footer.createdBy': 'Created by',
+        'footer.terms': 'Terms and conditions',
+
+        // Terms of use (index.html, shown until accepted). v-html: static, trusted strings
+        'terms.title': 'Terms and conditions',
+        'terms.intro': 'Before you use TutorGebra, please read this:',
+        'terms.noAccount': '<strong>No account needed.</strong> You use TutorGebra without signing up or logging in.',
+        'terms.logs': '<strong>Your exercises are logged.</strong> The text you write, together with the lesson it produces, is kept in the server logs to find errors and improve the service. Your IP address is used to limit the number of requests and may appear in those logs.',
+        'terms.personal': '<strong>Never send personal data</strong>, yours or anyone else\'s: full names, ID numbers, addresses, phone numbers, emails, or photos of people or documents. Write or photograph only the exercise.',
+        'terms.thirdParties': 'To build the lesson, the exercise (text and photo) is sent to OpenRouter and the AI model provider, and the explanations to Google or Microsoft to create the voice. Cloudflare checks that you are not a robot.',
+        'terms.apiKey': 'If you use your own OpenRouter key, it is only used for your request: it is neither stored nor logged.',
+        'terms.aiErrors': 'AI can make mistakes: check the results before using them in homework or an exam.',
+        'terms.agreeNote': 'By clicking "I agree" you confirm that you have read these terms.',
+        'terms.accept': 'I agree',
+        'terms.close': 'Close',
 
         'select.placeholder': 'Select...',
         'examples.title': 'Ideas / Examples',
@@ -244,6 +258,19 @@ const messages = {
         'board.empty': 'Escribe tu consulta para cargar el motor.',
 
         'footer.createdBy': 'Creado por',
+        'footer.terms': 'Términos y condiciones',
+
+        'terms.title': 'Términos y condiciones',
+        'terms.intro': 'Antes de usar TutorGebra, lee esto:',
+        'terms.noAccount': '<strong>No necesitas cuenta.</strong> TutorGebra se usa sin registrarte ni iniciar sesión.',
+        'terms.logs': '<strong>Tus ejercicios quedan registrados.</strong> El texto que escribes, junto con la lección que se genera, se guarda en los registros (logs) del servidor para revisar errores y mejorar el servicio. Tu dirección IP se usa para limitar el número de peticiones y puede aparecer en esos registros.',
+        'terms.personal': '<strong>Nunca envíes datos personales</strong>, tuyos ni de otras personas: nombres completos, números de identificación, direcciones, teléfonos, correos ni fotos de personas o de documentos. Escribe o fotografía solo el ejercicio.',
+        'terms.thirdParties': 'Para crear la lección, el ejercicio (texto y foto) se envía a OpenRouter y al proveedor del modelo de IA, y las explicaciones a Google o Microsoft para generar la voz. Cloudflare comprueba que no eres un robot.',
+        'terms.apiKey': 'Si usas tu propia clave de OpenRouter, solo se usa para tu petición: no se guarda ni se registra.',
+        'terms.aiErrors': 'La IA puede equivocarse: revisa los resultados antes de usarlos en una tarea o un examen.',
+        'terms.agreeNote': 'Al pulsar «Acepto» confirmas que has leído estos términos.',
+        'terms.accept': 'Acepto',
+        'terms.close': 'Cerrar',
 
         'select.placeholder': 'Seleccionar...',
         'examples.title': 'Ideas / Ejemplos',
