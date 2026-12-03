@@ -334,6 +334,8 @@
         <!-- Footer -->
         <div class="mt-8 text-center text-sm text-gray-500 dark:text-gray-400 transition-colors duration-200">
             <p>{{ t('footer.createdBy') }} <a href="https://www.angelus11.dev/" target="_blank" class="text-primary-600 dark:text-primary-400 hover:underline font-semibold">ANGELUS11</a></p>
+            <!-- Attribution the GeoGebra License asks for (name with ®, link to geogebra.org): the board is their applet -->
+            <p class="mt-2">{{ t('footer.poweredBy') }} <a href="https://www.geogebra.org" target="_blank" rel="noopener" class="text-primary-600 dark:text-primary-400 hover:underline font-semibold">GeoGebra®</a></p>
             <p class="mt-2"><button type="button" @click="showTerms = true" class="underline underline-offset-2 hover:text-primary-600 dark:hover:text-primary-400 transition-colors">{{ t('footer.terms') }}</button></p>
         </div>
 
@@ -429,6 +431,6 @@
         </transition>
     </div>
 
-    <script type="module" src="/static/app.js?v=31"></script>
+    <script type="module" src="/static/app.js?v=32"></script>
 </body>
 </html>

@@ -103,6 +103,7 @@ const messages = {
         'board.empty': 'Enter your query to load the engine.',
 
         'footer.createdBy': 'Created by',
+        'footer.poweredBy': 'Powered by',
         'footer.terms': 'Terms and conditions',
 
         // Terms of use (index.html, shown until accepted). v-html: static, trusted strings
@@ -258,6 +259,7 @@ const messages = {
         'board.empty': 'Escribe tu consulta para cargar el motor.',
 
         'footer.createdBy': 'Creado por',
+        'footer.poweredBy': 'Con la tecnología de',
         'footer.terms': 'Términos y condiciones',
 
         'terms.title': 'Términos y condiciones',
