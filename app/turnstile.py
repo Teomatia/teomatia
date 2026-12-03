@@ -13,7 +13,7 @@ from app.config import IS_PRODUCTION
 logger = logging.getLogger('TeomatiaTurnstile')
 
 SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
-# Public: it only works on the hostnames of the widget in the Cloudflare dashboard (tutorgebra.com)
+# Public: it only works on the hostnames of the widget in the Cloudflare dashboard (teomatia.com, tutorgebra.com)
 DEFAULT_SITE_KEY = "0x4AAAAAAGXJCiy2jYtUDoe5"
 MAX_TOKEN_CHARS = 2048  # Cloudflare's limit for a token
 VERIFY_TIMEOUT_SECONDS = 10

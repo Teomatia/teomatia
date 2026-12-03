@@ -336,7 +336,7 @@ export async function buildLessonPdf(pdfMake, lesson, t) {
                         ? { image: 'logo', width: LOGO_HEIGHT * LOGO_RATIO, height: LOGO_HEIGHT }
                         : { text: 'Teomatia', color: BRAND, bold: true, fontSize: 13, width: 'auto' },
                     {
-                        text: page === 1 ? 'tutorgebra.com' : rich(runningTitle),
+                        text: page === 1 ? 'teomatia.com' : rich(runningTitle),
                         alignment: 'right', fontSize: 8.5, color: MUTED, margin: [16, 4.5, 0, 0],
                     },
                 ],

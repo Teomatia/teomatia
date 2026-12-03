@@ -28,7 +28,7 @@ docker build -t teomatia . && docker run -p 8000:8000 -e OPENROUTER_API_KEY=... 
 
 There is no test suite, linter, or formatter configured. There is no frontend build step.
 
-Deployment is manual: the `Manual Deploy to Railway` workflow (`workflow_dispatch`) runs `railway up --service tutorgebra`. The service, its `tutorgebra-production.up.railway.app` domain and the `TutorGebraWeb` bot header keep the names from before the app was renamed Teomatia (December 2026): renaming them needs the workflow, `app/main.py` and both ends of the header changed together.
+Deployment is manual: the `Manual Deploy to Railway` workflow (`workflow_dispatch`) runs `railway up --service tutorgebra`. The service, its `tutorgebra-production.up.railway.app` domain and the `TutorGebraWeb` bot header keep the names from before the app was renamed Teomatia (December 2026): renaming them needs the workflow, `app/main.py` and both ends of the header changed together. The app's public domain is `teomatia.com`, a custom domain of that same service next to the old `tutorgebra.com`; a domain added to the service must also be added to the hostnames of the Turnstile widget in the Cloudflare dashboard, or every lesson on it is rejected (403).
 
 ### Environment variables
 

@@ -116,6 +116,15 @@ PROMPT_MODULES = [
         ),
         r"[$€%]", r"\d\s*(?:km/h|m/s|kg|min|hrs?|h)\b",
     ])),
+    # Simulations and games played with sliders. "canon" is matched as a whole word only: as a prefix it would
+    # also match "canonica" (the canonical form of a conic)
+    ("simulations.md", _keywords(
+        "simula", "juego", "videojuego", "jugar", "jugable", "game", r"play\b", "playable", "interactiv", "slider",
+        "deslizador", "animac", "animat", "lanza", "launch", "proyectil", "projectil", "trayectori", "trajector",
+        "tiro parabolico", "tiro oblicuo", "movimiento parabolico", "projectile motion", "catapult", "resortera",
+        "honda", "slingshot", r"canon\b", r"canones\b", "cannon", "orbita", "orbit", "pendul", "caida libre",
+        "free fall", "rebote", "bounce",
+    )),
 ]
 PROMPT_MODULES = [(name, re.compile(pattern)) for name, pattern in PROMPT_MODULES]
 

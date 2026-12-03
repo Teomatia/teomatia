@@ -37,6 +37,8 @@ Work in two parts:
 
 A FALSE ALARM IS WORSE THAN NO CHECK (CRITICAL): a check that comes out false tells the student that the lesson is wrong. Write only conditions that EVERY correct solution meets. When a condition depends on how the exercise is read (which side is the base, whether a radius goes to the vertices or to the sides, which vertex comes first), test the reading the lesson chose or leave it out. Never test what the exercise leaves free: where labels go, colours, the order or naming of vertices, where the drawing is placed.
 
+SIMULATIONS AND GAMES: the student moves the sliders, so never test anything that depends on where a slider is (whether a shot hits the target, where a moving object is, a game state such as `hitTarget`). Test only definitions that hold for every position of the sliders.
+
 FORBIDDEN:
 - Restating a formula of the lesson: `checkTime1 = timeStation1 == 3 + 2` or `checkTakt = taktTime == 480 / 120` tests nothing, because the lesson already computes it that way. A check always compares a value of the solution with a LIMIT or a DEFINITION taken from the exercise, never with the lesson's own formula.
 - `==`: for a condition such as "makes the function 0" write `abs(funcF(root1)) < 0.001`.

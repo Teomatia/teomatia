@@ -8,6 +8,7 @@ export const lang = ref('en');
 const messages = {
     en: {
         'header.github': 'View source on GitHub',
+        'header.youtube': 'Teomatia on YouTube',
         'header.apiKey': 'API Key',
         'header.theme': 'Toggle dark mode',
         'header.language': 'Language',
@@ -166,6 +167,7 @@ const messages = {
     },
     es: {
         'header.github': 'Ver el código en GitHub',
+        'header.youtube': 'Teomatia en YouTube',
         'header.apiKey': 'Clave API',
         'header.theme': 'Cambiar tema claro/oscuro',
         'header.language': 'Idioma',
