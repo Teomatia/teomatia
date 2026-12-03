@@ -14,10 +14,33 @@ from app.prompt_modules import build_system_prompt
 from app.checker import write_checks
 from app.provider import (
     ProviderError, classify_provider_error, completion_limits, is_provider_error, log_usage, response_problem,
+    REASONING_BUDGET,
 )
 
 LESSON_MAX_TOKENS = 2500  # output for the lesson itself; models that reason get their own budget on top
 EXPLAIN_LESSON_MAX_TOKENS = 6000  # "Explain more" lessons: 3 to 5 sentences per step plus an opening and a closing step
+# Claude Sonnet 5.5 decides how long it reasons (the reasoning budget is only a target): on a demanding exercise (a
+# game with sliders and a wall) it reasoned the whole 7000 tokens twice and wrote nothing, and the third attempt was
+# cut halfway through the lesson. Retrying with the same limits fails the same way, so the attempts after a cut
+# answer get twice the room, up to MAX_RETRY_TOKENS, plus a note asking for a compact lesson. First attempts keep
+# the usual limits.
+TRUNCATED_RETRY_SCALE = 2
+MAX_RETRY_TOKENS = 16000  # a non-streaming call this long takes about two minutes
+TRUNCATED_RETRY_NOTE = (
+    "[SYSTEM VALIDATION - CRITICAL] A previous answer to this request was CUT OFF by the output length limit before "
+    "its JSON was complete: it spent too long planning or wrote too much. Plan briefly, respect the STEP AND SPEECH "
+    "BUDGET, and keep the lesson compact: leave out optional style steps (colours, sizes) and keep every speech "
+    "short. Write the complete lesson again from scratch. The student never saw that answer: do NOT mention it or "
+    "this note in the speeches or answers."
+)
+
+
+def _lesson_limits(models: list, answer_tokens: int, scale: int = 1) -> dict:
+    """max_tokens (and the reasoning budget) for a lesson call; scale > 1 after a cut answer."""
+    limits = completion_limits(models, answer_tokens * scale, REASONING_BUDGET * scale)
+    if scale > 1:
+        limits["max_tokens"] = min(limits["max_tokens"], MAX_RETRY_TOKENS)
+    return limits
 # Sent with the exercise when "Explain more" is on. The module alone was not enough: in a 21-step lesson
 # Claude Sonnet kept the one-sentence limit of core.md, which comes first in the system prompt
 EXPLAIN_NOTE = (
@@ -201,6 +224,8 @@ def generate_geogebra_script(prompt: str, api_key: str = "", image_b64: str = No
     # Every validation note so far goes along with each retry: when one note replaced the previous one, fixing
     # one problem brought back another (a lesson rewritten for a false check dropped its diagram)
     notes, used_notes, candidates = [], set(), []
+    limit_scale = 1  # TRUNCATED_RETRY_SCALE once an answer was cut off
+    answer_problems = []  # 'truncated' / 'empty' answers (app/provider.py, response_problem), for the logs and the final error
     for attempt in range(max_retries):
         stop_if_gone(f"generation attempt {attempt + 1}")
         if attempt >= 1 and not full_prompt_sent:
@@ -219,19 +244,28 @@ def generate_geogebra_script(prompt: str, api_key: str = "", image_b64: str = No
                 messages=messages,
                 temperature=0.3,  # lower variance: the prompt's rules and the arithmetic are followed more consistently
                 # 2500 tokens for the lesson (6000 with "Explain more"), plus a reasoning budget for models that
-                # reason (app/provider.py)
-                **completion_limits(target_models, lesson_max_tokens),
+                # reason (app/provider.py); twice that after a cut answer
+                **_lesson_limits(target_models, lesson_max_tokens, limit_scale),
             )
             #logs helper, to see which model was used in each response
             logger.info(f"OpenRouter successfully routed the request to model: {response.model}")
             log_usage(f"Attempt {attempt + 1}", response)
 
-            # A cut or empty answer is a failed attempt, never an empty lesson for the student
+            # A cut or empty answer is a failed attempt, never an empty lesson for the student. It is not one of the
+            # provider_issues the student is warned about: when a later attempt delivers the lesson, the retry already
+            # solved it; when none does, the error itself says why (ProviderError below)
             problem = response_problem(response)
             if problem:
-                provider_issues.append(problem)
+                answer_problems.append(problem)
                 logger.error(f"Attempt {attempt + 1}: the model's answer is {problem} (finish_reason "
                              f"{getattr(response.choices[0], 'finish_reason', None)})")
+                if problem == "truncated" and "truncated" not in used_notes:
+                    used_notes.add("truncated")
+                    notes.append(TRUNCATED_RETRY_NOTE)
+                    limit_scale = TRUNCATED_RETRY_SCALE
+                    if attempt < max_retries - 1:
+                        logger.info(f"The next attempts get up to {_lesson_limits(target_models, lesson_max_tokens, limit_scale)['max_tokens']} "
+                                    "tokens and a note asking for a compact lesson")
                 if attempt < max_retries - 1:
                     continue
                 if candidates:
@@ -325,8 +359,8 @@ def generate_geogebra_script(prompt: str, api_key: str = "", image_b64: str = No
             raise Exception(f"AI Processing Error: {e}")
 
     if not candidates:
-        if provider_issues:
-            raise ProviderError(provider_issues[-1])
+        if provider_issues or answer_problems:
+            raise ProviderError((provider_issues + answer_problems)[-1])
         raise Exception("AI Processing Error: no lesson could be generated.")
     # A retry can make a lesson worse (fix the numbers and drop the diagram): deliver the best one, not the last
     best = min(candidates, key=_candidate_rank)
