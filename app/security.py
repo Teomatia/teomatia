@@ -8,7 +8,7 @@ from fastapi import Request, HTTPException
 
 from app.config import IS_PRODUCTION
 
-logger = logging.getLogger('TutorGebraSecurity')
+logger = logging.getLogger('TeomatiaSecurity')
 
 # --- Client IP resolution ---
 # X-Forwarded-For is a comma-separated list where each proxy APPENDS the address it saw.

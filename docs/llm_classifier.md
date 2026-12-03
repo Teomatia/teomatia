@@ -1,8 +1,8 @@
-# LLM Classifier for TutorGebra
+# LLM Classifier for Teomatia
 
-This document details the Artificial Intelligence models used in **TutorGebra** and their role in the application.
+This document details the Artificial Intelligence models used in **Teomatia** and their role in the application.
 
-> **GPT models are no longer used.** Since November 2026 every call TutorGebra makes (the classifier, the lesson and its reviewer) goes to **Claude Sonnet 5.5** (`anthropic/claude-sonnet-5.5`). `openai/gpt-4o` and `openai/gpt-4o-mini` were dropped because they hallucinated too often: see [Retired models](#retired-models-gpt-4o-and-gpt-4o-mini).
+> **GPT models are no longer used.** Since November 2026 every call Teomatia makes (the classifier, the lesson and its reviewer) goes to **Claude Sonnet 5.5** (`anthropic/claude-sonnet-5.5`). `openai/gpt-4o` and `openai/gpt-4o-mini` were dropped because they hallucinated too often: see [Retired models](#retired-models-gpt-4o-and-gpt-4o-mini).
 
 ---
 
@@ -20,7 +20,7 @@ The only model of the application, in three roles:
 
 ## 💡 The "Auto" System (Smart Routing)
 
-When the user selects **"Auto"** (the default), TutorGebra executes the following workflow:
+When the user selects **"Auto"** (the default), Teomatia executes the following workflow:
 
 1. **Classification:** a short Claude Sonnet 5.5 call receives the user's text and image, extracts any mathematical text from the image, and classifies the exercise:
    * `formula`: known formulas with the given data (EOQ, OEE, areas, derivatives, drawing a given figure...).

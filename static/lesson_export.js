@@ -50,12 +50,12 @@ export async function readBoard(api) {
 const isoDay = (date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()]
     .map((n) => String(n).padStart(2, '0')).join('-');
 
-// tutorgebra-2026-11-26-una-empresa-debe-producir-120.html (no accents or symbols, so any system accepts it)
+// teomatia-2026-11-26-una-empresa-debe-producir-120.html (no accents or symbols, so any system accepts it)
 export function lessonFileName(promptText, date, fallback, extension = 'html') {
     let slug = (promptText || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
         .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
     if (slug.length > 40) slug = slug.slice(0, 41).replace(/-[^-]*$/, '').slice(0, 40); // whole words only
-    return `tutorgebra-${isoDay(date)}-${slug || fallback}.${extension}`;
+    return `teomatia-${isoDay(date)}-${slug || fallback}.${extension}`;
 }
 
 export function saveFile(fileName, content, type = 'text/html;charset=utf-8') {
@@ -312,13 +312,13 @@ export function buildLessonPage(lesson, t) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(title)} · TutorGebra</title>
+<title>${escapeHtml(title)} · Teomatia</title>
 <style>${STYLE}</style>
 </head>
 <body>
 <main>
   <header>
-    <p class="brand">TutorGebra</p>
+    <p class="brand">Teomatia</p>
     <h1>${escapeHtml(title)}</h1>
     <p class="meta">${escapeHtml(t('export.generated', { date: dateText }))}${lesson.model ? ` · ${escapeHtml(t('export.model', { model: lesson.model }))}` : ''}</p>
   </header>

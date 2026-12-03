@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-TutorGebra turns a natural-language (or photographed) math exercise into a step-by-step lesson: an LLM (via OpenRouter) emits a JSON list of `{command, speech}` steps, the backend synthesizes TTS audio per step, and the browser replays the steps into an embedded GeoGebra applet while the audio plays.
+Teomatia turns a natural-language (or photographed) math exercise into a step-by-step lesson: an LLM (via OpenRouter) emits a JSON list of `{command, speech}` steps, the backend synthesizes TTS audio per step, and the browser replays the steps into an embedded GeoGebra applet while the audio plays.
 
 ## Commands
 
@@ -23,12 +23,12 @@ uvicorn app.main:app --reload --port 8000
 python -m py_compile app/*.py app/routers/*.py
 
 # Docker (same image Railway builds)
-docker build -t tutorgebra . && docker run -p 8000:8000 -e OPENROUTER_API_KEY=... tutorgebra
+docker build -t teomatia . && docker run -p 8000:8000 -e OPENROUTER_API_KEY=... teomatia
 ```
 
 There is no test suite, linter, or formatter configured. There is no frontend build step.
 
-Deployment is manual: the `Manual Deploy to Railway` workflow (`workflow_dispatch`) runs `railway up --service tutorgebra`.
+Deployment is manual: the `Manual Deploy to Railway` workflow (`workflow_dispatch`) runs `railway up --service tutorgebra`. The service, its `tutorgebra-production.up.railway.app` domain and the `TutorGebraWeb` bot header keep the names from before the app was renamed Teomatia (December 2026): renaming them needs the workflow, `app/main.py` and both ends of the header changed together.
 
 ### Environment variables
 

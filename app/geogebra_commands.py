@@ -103,7 +103,7 @@ def build_retry_note(unknown: list) -> str:
 
 
 # --- Does the lesson draw anything? ------------------------------------------------------------------
-# TutorGebra is a visual tutor, but the model sometimes answers with numbers only, typically when it rewrites
+# Teomatia is a visual tutor, but the model sometimes answers with numbers only, typically when it rewrites
 # a lesson after a validation note (it then focuses on the numbers and drops the diagram).
 
 # Commands that put something visible on the board
@@ -141,7 +141,7 @@ def lesson_draws_something(steps) -> bool:
 def build_drawing_retry_note() -> str:
     return (
         "[SYSTEM VALIDATION - CRITICAL] A previous answer to this request was REJECTED because its lesson draws "
-        "NOTHING on the board: every command only computes numbers or checks. TutorGebra is a visual tutor. Follow "
+        "NOTHING on the board: every command only computes numbers or checks. Teomatia is a visual tutor. Follow "
         "VISUALIZATION CHOICE and draw the situation (for example a block diagram with one Polygon box per station "
         "joined by Vector arrows and labelled with Text, the graph of the function with its key points, a bar chart, "
         "or the figure itself), keeping every calculation and check. Write the complete lesson again from scratch."

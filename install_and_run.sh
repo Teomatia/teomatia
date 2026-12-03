@@ -1,7 +1,7 @@
 #!/bin/bash
 
 echo "==================================================="
-echo "Welcome to TutorGebra AI - Setup and Run Script"
+echo "Welcome to Teomatia - Setup and Run Script"
 echo "==================================================="
 echo ""
 
@@ -32,7 +32,7 @@ echo ""
 
 echo ""
 echo "==================================================="
-echo "Setup Complete! Starting TutorGebra AI Server..."
+echo "Setup Complete! Starting Teomatia Server..."
 echo "Please leave this terminal open."
 echo "Open your browser and go to http://localhost:8000"
 echo "==================================================="

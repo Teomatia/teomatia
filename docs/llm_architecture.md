@@ -1,6 +1,6 @@
 # Architecture & Agent Logic
 
-This document details the internal decision-making architecture of the TutorGebra AI agent, specifically focusing on how it interprets constraints and navigates the idiosyncratic behavior of the GeoGebra engine.
+This document details the internal decision-making architecture of the Teomatia agent, specifically focusing on how it interprets constraints and navigates the idiosyncratic behavior of the GeoGebra engine.
 
 ## The Challenge: LLM "Magic Wand" Syndrome
 GeoGebra has a very specific web-engine dictionary. For instance, `AngleBisector` expects 3 points, `Incircle` expects a triangle, and `Polygon` takes adjacent vertices. However, when an LLM is prompted by a user to "draw the incircle of a pentagon", its internal priors strongly associate the word "incircle" with the GeoGebra command `Incircle()`. This causes the LLM to hallucinate variables (like `V3`) to satisfy the command's requirements, completely breaking the execution context.
@@ -26,4 +26,4 @@ During user testing, it was discovered that while the LLM hallucinates when blin
 By formatting this exact syntax requirement with a `**(CRITICAL):**` tag in the system prompt, the LLM reliably adopts the working syntax instead of inventing non-existent commands like `Polygon(center, vertex)`. This empirically proved that visual severity tagging is the most effective way to dictate LLM decision-making and restriction obedience.
 
 ## Conclusion
-By treating the LLM as a system that requires explicit, visually aggressive interruption of its statistical priors, TutorGebra achieves near 100% compliance with GeoGebra's strict, undocumented engine quirks.
+By treating the LLM as a system that requires explicit, visually aggressive interruption of its statistical priors, Teomatia achieves near 100% compliance with GeoGebra's strict, undocumented engine quirks.

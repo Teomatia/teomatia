@@ -37,7 +37,7 @@ from app.placeholders import (
     find_invalid_placeholders, fill_placeholders, replace_unfilled_placeholders, build_placeholder_retry_note,
 )
 
-logger = logging.getLogger('TutorGebraAgent')
+logger = logging.getLogger('TeomatiaAgent')
 
 # A string argument in single quotes: right after "(" or "," and right before "," or ")". The apostrophe
 # of a derivative (funcF'(x)) follows a name, so it never matches.

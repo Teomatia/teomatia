@@ -1,6 +1,6 @@
-# Flujo de Arquitectura y Ciclo de Vida: TutorGebra AI (v2 - OpenRouter Edition)
+# Flujo de Arquitectura y Ciclo de Vida: Teomatia (v2 - OpenRouter Edition)
 
-Este diagrama ilustra el viaje completo de una petición en TutorGebra, incluyendo la nueva **Gestión de Contenidos Inteligente (Smart Routing)**, el sistema de **Auto-Recuperación de Fallos (Retry Loop)** y la orquestación a través de **OpenRouter**.
+Este diagrama ilustra el viaje completo de una petición en Teomatia, incluyendo la nueva **Gestión de Contenidos Inteligente (Smart Routing)**, el sistema de **Auto-Recuperación de Fallos (Retry Loop)** y la orquestación a través de **OpenRouter**.
 
 ```mermaid
 flowchart TD

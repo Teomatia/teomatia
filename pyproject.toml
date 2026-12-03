@@ -1,5 +1,5 @@
 [project]
-name = "tutorgebra"
+name = "teomatia"
 version = "0.1.0"
 description = "Your automated interactive geometry tutor."
 readme = "docs/README.md"

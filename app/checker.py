@@ -15,7 +15,7 @@ from app.provider import completion_limits, log_usage, response_problem
 # when one is false. The ones that measure objects (Distance, Radius...) only GeoGebra can compute: the browser
 # evaluates them, and a false one triggers one correction round (build_repair_note, /api/run with "repair").
 
-logger = logging.getLogger('TutorGebraChecker')
+logger = logging.getLogger('TeomatiaChecker')
 
 CHECKER_MAX_TOKENS = 1500  # one check per side or vertex of a polygon adds up; only the tokens generated are paid
 CHECKER_REASONING_BUDGET = 1500  # only for models that reason (app/provider.py)

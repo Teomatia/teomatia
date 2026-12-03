@@ -1,6 +1,6 @@
-# TutorGebra AI
+# Teomatia
 
-TutorGebra AI is an automated, interactive geometry tutor that translates user mathematical exercises into step-by-step GeoGebra scripts, accompanied by pedagogical TTS explanations.
+Teomatia is an automated, interactive geometry tutor that translates user mathematical exercises into step-by-step GeoGebra scripts, accompanied by pedagogical TTS explanations.
 
 ## LLM Hallucination Reduction Findings
 

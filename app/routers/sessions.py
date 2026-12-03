@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import AUDIOS_PATH
 
-logger = logging.getLogger('TutorGebraSessions')
+logger = logging.getLogger('TeomatiaSessions')
 
 router = APIRouter(prefix="/api/cleanup", tags=["cleanup"])
 

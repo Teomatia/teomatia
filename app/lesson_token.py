@@ -13,7 +13,7 @@ import time
 # server generated (never text sent by a client) and no state has to be shared between requests or
 # replicas. Set LESSON_SIGNING_KEY to the same secret on every replica.
 
-logger = logging.getLogger('TutorGebraLessonToken')
+logger = logging.getLogger('TeomatiaLessonToken')
 
 TOKEN_TTL_SECONDS = 600
 MAX_TOKEN_CHARS = 300_000

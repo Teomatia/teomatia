@@ -28,7 +28,7 @@ logging.basicConfig(
     format='[%(asctime)s] %(levelname)s: %(message)s',
     datefmt='%H:%M:%S'
 )
-logger = logging.getLogger('TutorGebraWeb')
+logger = logging.getLogger('TeomatiaWeb')
 
 def cleanup_old_audios():
     try:
@@ -68,7 +68,7 @@ async def lifespan(app: FastAPI):
     await close_redis()
 
 app = FastAPI(
-    title="TutorGebra", 
+    title="Teomatia", 
     lifespan=lifespan,
     docs_url=None if IS_PRODUCTION else "/docs",
     redoc_url=None if IS_PRODUCTION else "/redoc",
@@ -133,5 +133,5 @@ async def favicon():
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8000))
-    logger.info(f"Starting TutorGebra UI at http://0.0.0.0:{port}")
+    logger.info(f"Starting Teomatia UI at http://0.0.0.0:{port}")
     uvicorn.run(app, host="0.0.0.0", port=port)

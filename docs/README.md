@@ -1,8 +1,8 @@
-# TutorGebra AI 📐🤖
+# Teomatia 📐🤖
 
-![TutorGebra Interface](../static/images/home.png)
+![Teomatia Interface](../static/images/home.png)
 
-TutorGebra AI is an automated, multilingual, interactive geometry and mathematics tutor. 
+Teomatia is an automated, multilingual, interactive geometry and mathematics tutor. 
 
 You provide a mathematical exercise in natural language, and the system uses **OpenRouter** to route your requests to powerful AI models (like Google's latest Gemini) to break it down into a pedagogical step-by-step lesson plan. It then renders a beautifully integrated **Interactive GeoGebra Player** right in your browser, drawing the exercise step-by-step while a native **Text-to-Speech (TTS)** engine reads the mathematical explanations out loud in your preferred language and accent!
 
@@ -49,7 +49,7 @@ We've included automated setup scripts that create a virtual environment, instal
    ```bash
    pip install -r requirements.txt
    ```
-4. Start the TutorGebra server:
+4. Start the Teomatia server:
    ```bash
    python app/main.py
    ```
@@ -69,7 +69,7 @@ We've included automated setup scripts that create a virtual environment, instal
 
 ## 🏗️ Advanced AI Architecture (2026 Update)
 
-TutorGebra uses a **Smart Content Routing** system to maximize mathematical accuracy.
+Teomatia uses a **Smart Content Routing** system to maximize mathematical accuracy.
 
 > **GPT models are no longer used.** Every call goes to **Claude Sonnet 5.5** (`anthropic/claude-sonnet-5.5`). `gpt-4o` and `gpt-4o-mini` were dropped in November 2026 because they hallucinated too often, ignoring even the `(FATAL ERROR)` rules of the system prompt. Details in [llm_classifier.md](llm_classifier.md).
 
@@ -88,7 +88,7 @@ When a user submits a prompt in **Auto** mode (with or without an image):
 During testing, we discovered that LLMs frequently hallucinate commands (like `RegularPolygon()` or `Polygon(center, vertex)`) because of their mathematical priors. We found that the **best approach to reduce LLM hallucination** is to decouple every single rule into a standalone bullet point prefixed with a highly aggressive, capitalized severity tag (e.g., `**[RULE NAME] (CRITICAL):**` or `**(FATAL ERROR):**`). This forces the attention mechanism of the LLM to prioritize the constraint over its statistical prior, ensuring it obeys strict GeoGebra web-engine quirks (like using `Vertex(polygon, n)` to explicitly extract vertices for commands like `Incircle` or `AngleBisector`).
 
 ### 3. Strict Mathematical Syntax Rules
-To prevent catastrophic GeoGebra Applet crashes caused by LLMs "knowing too much" standard math notation, TutorGebra injects critical overrides:
+To prevent catastrophic GeoGebra Applet crashes caused by LLMs "knowing too much" standard math notation, Teomatia injects critical overrides:
 - **Forced Uppercase Points**: Variables like `tangentPoint` or `z1` (common in Complex Analysis) evaluate as Vectors in GeoGebra and crash functions like `Polygon()`. The system strictly forces the AI to use `TangentPoint` or `Z1`.
 - **Banned Manual Calculus**: Models are forbidden from manually calculating slope derivatives to draw lines; they are forced to use GeoGebra's native `Tangent(Point, Function)` engine to prevent spatial hallucinations.
 
@@ -96,7 +96,7 @@ To prevent catastrophic GeoGebra Applet crashes caused by LLMs "knowing too much
 
 ## 🧪 Disclaimer & Contributing
 
-**1. Experimental Project:** Please note that TutorGebra AI is an highly experimental project. It is currently being developed and maintained by a developer who does not possess advanced or specialized mathematical knowledge. Because mathematics is incredibly vast, many edge cases, complex geometrical constructions, and advanced calculus scenarios are not yet fully covered by the AI's internal guardrails. As a result, the application might occasionally crash, the AI might hallucinate invalid GeoGebra commands, or it might construct a mathematically flawed explanation.
+**1. Experimental Project:** Please note that Teomatia is an highly experimental project. It is currently being developed and maintained by a developer who does not possess advanced or specialized mathematical knowledge. Because mathematics is incredibly vast, many edge cases, complex geometrical constructions, and advanced calculus scenarios are not yet fully covered by the AI's internal guardrails. As a result, the application might occasionally crash, the AI might hallucinate invalid GeoGebra commands, or it might construct a mathematically flawed explanation.
 
 **2. Contributions are Highly Encouraged:** If you encounter hallucinations, bad text formatting in the UI, GeoGebra syntax crashes, or mathematical logic errors, your help is warmly welcomed! Please feel free to open an **Issue** on the repository to report the bug, or submit a **Pull Request (PR)** if you know how to fix it in the code or system prompt. Before contributing, read [CONTRIBUTING.md](../CONTRIBUTING.md). 
 
@@ -106,21 +106,21 @@ To prevent catastrophic GeoGebra Applet crashes caused by LLMs "knowing too much
 
 ## 📜 License / Licencia
 
-TutorGebra is **source-available** under the [Functional Source License 1.1, MIT Future License (FSL-1.1-MIT)](../LICENSE) ([fsl.software](https://fsl.software)).
+Teomatia is **source-available** under the [Functional Source License 1.1, MIT Future License (FSL-1.1-MIT)](../LICENSE) ([fsl.software](https://fsl.software)).
 
 * ✅ You can read, run, modify and share the code, use it in class, for research or inside your organization, and contribute with issues and pull requests.
-* ❌ You can't offer TutorGebra, or a fork of it, as a commercial product or service that competes with it.
+* ❌ You can't offer Teomatia, or a fork of it, as a commercial product or service that competes with it.
 * 🔓 Each version becomes MIT-licensed two years after it is published.
 
 Versions published before this license change remain under the MIT License.
 
-**Español:** TutorGebra es de **código fuente disponible** bajo la licencia FSL-1.1-MIT. Puedes leer, ejecutar, modificar y compartir el código, usarlo en clase, para investigar o dentro de tu organización, y contribuir con issues y pull requests. No puedes ofrecer TutorGebra, ni un fork, como producto o servicio comercial que compita con él. Cada versión pasa a licencia MIT dos años después de publicarse. Las versiones publicadas antes de este cambio siguen bajo licencia MIT.
+**Español:** Teomatia es de **código fuente disponible** bajo la licencia FSL-1.1-MIT. Puedes leer, ejecutar, modificar y compartir el código, usarlo en clase, para investigar o dentro de tu organización, y contribuir con issues y pull requests. No puedes ofrecer Teomatia, ni un fork, como producto o servicio comercial que compita con él. Cada versión pasa a licencia MIT dos años después de publicarse. Las versiones publicadas antes de este cambio siguen bajo licencia MIT.
 
 ---
 
 ## 💡 Example Prompts to Test / Prompts de Ejemplo
 
-You can copy and paste any of these prompts directly into the TutorGebra interface to test different mathematical domains and GeoGebra tools. Prompts can be entered in Spanish, English, or any other supported language.
+You can copy and paste any of these prompts directly into the Teomatia interface to test different mathematical domains and GeoGebra tools. Prompts can be entered in Spanish, English, or any other supported language.
 
 ### 🟢 Geometría Básica (Basic Geometry)
 

@@ -3,7 +3,7 @@ import logging
 # What the OpenRouter calls have in common: output limits for models that reason, usage logging, and turning
 # provider failures into a short code the UI can explain to the user (static/i18n.js, keys provider.reason.*).
 
-logger = logging.getLogger('TutorGebraProvider')
+logger = logging.getLogger('TeomatiaProvider')
 
 # Anthropic models on OpenRouter reason before answering, and the reasoning counts against max_tokens: with
 # 2500 tokens, Claude Sonnet 5.5 spent 2229 reasoning and the lesson came back cut. They get their own budget.

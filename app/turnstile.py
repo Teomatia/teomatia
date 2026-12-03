@@ -10,7 +10,7 @@ from app.config import IS_PRODUCTION
 # token per lesson, which Cloudflare redeems once, within 5 minutes, for this server's secret.
 # Without TURNSTILE_SECRET_KEY the check is off in local development and rejects every lesson in production.
 
-logger = logging.getLogger('TutorGebraTurnstile')
+logger = logging.getLogger('TeomatiaTurnstile')
 
 SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
 # Public: it only works on the hostnames of the widget in the Cloudflare dashboard (tutorgebra.com)

@@ -41,9 +41,9 @@ const cleanBase64 = (value) => {
     return BASE64_RE.test(raw) ? raw : '';
 };
 
-// TutorGebra's logo (the app's header lockup, indigo on transparent; 900 x 148 px), drawn in every page header
-const LOGO_URL = '/static/images/tutorgebra-logo.png';
-const LOGO_RATIO = 900 / 148;
+// Teomatia's logo (the app's header lockup, indigo on transparent; 676 x 148 px), drawn in every page header
+const LOGO_URL = '/static/images/teomatia-logo.png';
+const LOGO_RATIO = 676 / 148;
 const LOGO_HEIGHT = 17; // pt
 
 // Words that say nothing about the exercise, left out of the file name (Spanish and English, without accents)
@@ -68,7 +68,7 @@ const isoDay = (date) => [date.getFullYear(), date.getMonth() + 1, date.getDate(
 
 /**
  * A short file name made of the exercise's key words: "¿Cómo sabe una IA que «gato» se parece más a «tigre»...?"
- * gives tutorgebra-gato-tigre-coche.pdf. Without words (a photo) it is tutorgebra-<fallback>-<date>.pdf.
+ * gives teomatia-gato-tigre-coche.pdf. Without words (a photo) it is teomatia-<fallback>-<date>.pdf.
  */
 export function pdfFileName(promptText, date, fallback) {
     const words = [];
@@ -79,7 +79,7 @@ export function pdfFileName(promptText, date, fallback) {
         words.push(word);
         if (words.length === MAX_NAME_WORDS) break;
     }
-    return words.length ? `tutorgebra-${words.join('-')}.pdf` : `tutorgebra-${fallback}-${isoDay(date)}.pdf`;
+    return words.length ? `teomatia-${words.join('-')}.pdf` : `teomatia-${fallback}-${isoDay(date)}.pdf`;
 }
 
 let logoLoading = null;
@@ -334,7 +334,7 @@ export async function buildLessonPdf(pdfMake, lesson, t) {
                 columns: [
                     logo
                         ? { image: 'logo', width: LOGO_HEIGHT * LOGO_RATIO, height: LOGO_HEIGHT }
-                        : { text: 'TutorGebra AI', color: BRAND, bold: true, fontSize: 13, width: 'auto' },
+                        : { text: 'Teomatia', color: BRAND, bold: true, fontSize: 13, width: 'auto' },
                     {
                         text: page === 1 ? 'tutorgebra.com' : rich(runningTitle),
                         alignment: 'right', fontSize: 8.5, color: MUTED, margin: [16, 4.5, 0, 0],
@@ -348,7 +348,7 @@ export async function buildLessonPdf(pdfMake, lesson, t) {
     const doc = {
         pageSize: 'A4',
         pageMargins: [40, 70, 40, 48],
-        info: { title: `${title} · TutorGebra`, author: 'TutorGebra', creator: 'TutorGebra' },
+        info: { title: `${title} · Teomatia`, author: 'Teomatia', creator: 'Teomatia' },
         defaultStyle: { font: 'Roboto', fontSize: 10.5, lineHeight: 1.25, color: INK },
         styles: {
             title: { fontSize: 18, bold: true, margin: [0, 2, 0, 3] },

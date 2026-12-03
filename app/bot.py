@@ -5,7 +5,7 @@ from gtts import gTTS
 import edge_tts
 import asyncio
 
-logger = logging.getLogger('TutorGebraBot')
+logger = logging.getLogger('TeomatiaBot')
 
 global_tts_semaphore = asyncio.Semaphore(4)
 

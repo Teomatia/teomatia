@@ -34,7 +34,7 @@ from app.bot import (
     global_tts_semaphore,
 )
 
-logger = logging.getLogger('TutorGebraExercises')
+logger = logging.getLogger('TeomatiaExercises')
 
 router = APIRouter(prefix="/api", tags=["exercises"])
 

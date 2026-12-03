@@ -5,7 +5,7 @@ import logging
 from fastapi import HTTPException
 import redis.asyncio as redis
 
-logger = logging.getLogger('TutorGebraRedis')
+logger = logging.getLogger('TeomatiaRedis')
 
 # Global Redis client instance
 redis_client = None
